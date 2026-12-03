@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>LearnScout — Learn Anything. Find the Right Path.</title>
+    <meta
+      name="description"
+      content="LearnScout discovers real courses, videos, documentation and articles, evaluates them against your goals, and builds a practical learning roadmap you can follow."
+    />
+    <meta name="theme-color" content="#f7f7fb" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="index, follow" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph / social sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LearnScout" />
+    <meta property="og:title" content="LearnScout — Learn Anything. Find the Right Path." />
+    <meta
+      property="og:description"
+      content="Real resources, evidence-based evaluation, transparent match scores and a personalised learning roadmap."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="LearnScout — learn anything, find the right path." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="LearnScout — Learn Anything. Find the Right Path." />
+    <meta
+      name="twitter:description"
+      content="Discover real learning resources, evaluated against your goals, with a roadmap from beginner to advanced."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- Set the saved theme before paint so dark mode does not flash. -->
+    <script>
+      try {
+        var theme = localStorage.getItem('learnscout:theme')
+        if (theme === 'dark') document.documentElement.classList.add('dark')
+      } catch (error) {
+        /* localStorage can be unavailable in private mode; light is the default. */
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "LearnScout",
+        "description": "Discovers and evaluates real learning resources, then builds a personalised learning roadmap.",
+        "inLanguage": "en"
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <div style="max-width: 640px; margin: 80px auto; padding: 0 24px; font-family: system-ui, sans-serif">
+        <h1>LearnScout needs JavaScript</h1>
+        <p>
+          LearnScout runs research in your browser and talks to a secure server. Please enable
+          JavaScript to use the resource finder.
+        </p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

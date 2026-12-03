@@ -1,0 +1,23 @@
+{
+  "name": "LearnScout — Learn Anything. Find the Right Path.",
+  "short_name": "LearnScout",
+  "description": "Discover real learning resources, evaluated against your goals, with a transparent match score and a personal roadmap.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

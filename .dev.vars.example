@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# LearnScout local secrets (Cloudflare Pages Functions)
+# ---------------------------------------------------------------------------
+# 1. Copy this file and rename the copy to:  .dev.vars
+# 2. Replace every placeholder with a real key.
+# 3. Never commit .dev.vars — it is ignored by .gitignore.
+#
+# Wrangler reads this file automatically when you run: npm run dev:api
+# ---------------------------------------------------------------------------
+
+# Google Gemini API key (server-side only).
+# Get one from https://aistudio.google.com/app/apikey
+GEMINI_API_KEY=your-gemini-api-key
+
+# The Gemini model used for evaluation. Must be a model your key can access.
+# If this model is unavailable, try another Flash model from Google's docs.
+GEMINI_MODEL=gemini-2.5-flash
+
+# Tavily Search API key (server-side only).
+# Get one from https://app.tavily.com
+TAVILY_API_KEY=your-tavily-api-key
+
+# YouTube Data API v3 key (server-side only).
+# Create one in Google Cloud Console and enable "YouTube Data API v3".
+YOUTUBE_API_KEY=your-youtube-api-key
+
+# Optional: maximum AI research requests per visitor per 10 minutes.
+# Leave unset to use the default (8).
+# RATE_LIMIT_PER_10_MIN=8
+
+# Optional: salt mixed into the one-way IP hash used for rate limiting.
+# Any random string works. Set a unique value in production.
+# RATE_LIMIT_SALT=replace-with-a-random-string
+
+# Optional: the canonical public origin used by /robots.txt and /sitemap.xml.
+# Example: PUBLIC_SITE_URL=https://learnscout.pages.dev
+# If unset, the origin of the incoming request is used, which is fine for most
+# Cloudflare Pages deployments.
+# PUBLIC_SITE_URL=

@@ -1,0 +1,9 @@
+# Cloudflare Pages configuration.
+# The build output lives in dist/ and the API lives in functions/.
+name = "learnscout"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"
+
+# Secrets are NOT stored here. For local development put them in .dev.vars,
+# and for production add them with:
+#   npx wrangler pages secret put GEMINI_API_KEY --project-name learnscout

@@ -7,7 +7,11 @@
  */
 import assert from 'node:assert/strict'
 import { buildQueryPlan, isFastChangingTopic, levelForStage } from '../functions/_lib/queries'
-import { filterAndRankCandidates, type Candidate } from '../functions/_lib/candidates'
+import {
+  filterAndRankCandidates,
+  webResultToCandidate,
+  type Candidate,
+} from '../functions/_lib/candidates'
 import {
   domainOf,
   isSafePublicUrl,
@@ -30,6 +34,7 @@ import {
 import { collectFieldErrors, researchRequestSchema } from '../functions/_lib/schema'
 import { runResearch } from '../functions/_lib/research'
 import { evaluateWithGemini } from '../functions/_lib/gemini'
+import { cacheGetJson, cachePutJson } from '../functions/_lib/cache'
 import type { Env } from '../functions/_lib/env'
 import { buildNextStageContext, historyFromResult } from '../src/utils/nextStage'
 import { scoreFromBreakdown, isScoreConsistent } from '../src/utils/scoring'
@@ -326,6 +331,30 @@ async function main(): Promise<void> {
     )
   })
 
+  await test('English requests reject titles that explicitly advertise another language', () => {
+    const candidates: Candidate[] = [
+      makeCandidate({
+        id: 'english',
+        title: 'SQL joins tutorial for beginners',
+        url: 'https://example.com/sql-joins',
+      }),
+      makeCandidate({
+        id: 'hindi',
+        title: 'SQL joins tutorial in Hindi',
+        url: 'https://example.com/sql-joins-hindi',
+      }),
+    ]
+
+    const filtered = filterAndRankCandidates(candidates, {
+      request: { ...baseRequest, resourcePreference: 'articles' },
+    })
+
+    assert.deepEqual(
+      filtered.map((candidate) => candidate.title),
+      ['SQL joins tutorial for beginners'],
+    )
+  })
+
   await test('videos-only requests keep only YouTube candidates', () => {
     const filtered = filterAndRankCandidates(
       [
@@ -490,7 +519,7 @@ async function main(): Promise<void> {
 
   await test('full pipeline maps AI ids to real URLs and enforces the free budget', async () => {
     const originalFetch = globalThis.fetch
-    const observed = { geminiBody: '', urls: [] as string[] }
+    const observed = { geminiBody: '', tavilyBody: '', urls: [] as string[] }
 
     const json = (body: unknown): Response =>
       new Response(JSON.stringify(body), {
@@ -539,6 +568,7 @@ async function main(): Promise<void> {
         observed.urls.push(url)
 
         if (url.includes('api.tavily.com')) {
+          observed.tavilyBody = String(init?.body ?? '')
           return json({
             results: [
               {
@@ -728,6 +758,24 @@ async function main(): Promise<void> {
         'the AI prompt must not contain resource URLs',
       )
       assert.ok(observed.geminiBody.includes('c1'), 'candidate ids are sent instead of URLs')
+      assert.ok(
+        observed.geminiBody.includes('channelSubscribers') &&
+          observed.geminiBody.includes('500000'),
+        'real channel subscriber counts must reach Gemini',
+      )
+      assert.ok(
+        observed.tavilyBody.includes('"search_depth":"advanced"'),
+        'Tavily must use advanced search depth',
+      )
+
+      const videoCalls = observed.urls.filter((url) => url.includes('/youtube/v3/videos'))
+      const channelCalls = observed.urls.filter((url) => url.includes('/youtube/v3/channels'))
+      assert.equal(videoCalls.length, 1, 'videos must be enriched in one batched call')
+      assert.equal(channelCalls.length, 1, 'channels must be enriched in one batched call')
+      assert.ok(
+        channelCalls[0]?.includes('part=statistics'),
+        'channels.list should request statistics',
+      )
     } finally {
       globalThis.fetch = originalFetch
     }
@@ -1268,6 +1316,29 @@ async function main(): Promise<void> {
       filtered.filter((candidate) => candidate.domain === 'same.example.com').length <= 2,
       'a single domain should not fill the candidate pool',
     )
+  })
+
+  await test('web excerpts preserve up to 1,500 characters for deeper evidence', () => {
+    const longContent = 'Detailed syllabus evidence with prerequisites and pricing. '.repeat(80)
+    const candidate = webResultToCandidate({
+      title: 'Python data analysis course',
+      url: 'https://example.com/python-data-analysis',
+      snippet: longContent,
+      score: 0.9,
+      publishedDate: null,
+    })
+
+    assert.ok(candidate, 'a valid web result should map to a candidate')
+    assert.ok((candidate?.snippet.length ?? 0) > 1000, 'excerpt should not be aggressively truncated')
+    assert.ok((candidate?.snippet.length ?? 0) <= 1500, 'excerpt must stay within 1,500 characters')
+  })
+
+  await test('in-memory cache serves identical searches without another provider call', async () => {
+    const key = `test:memory:${Date.now()}:${Math.random()}`
+    assert.equal(await cacheGetJson(key), null)
+
+    await cachePutJson(key, { results: ['cached'] }, 60)
+    assert.deepEqual(await cacheGetJson(key), { results: ['cached'] })
   })
 
   console.log(`\n${passed} passed, ${failed} failed\n`)

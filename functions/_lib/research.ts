@@ -623,7 +623,7 @@ export async function runResearch(
   const model = readSecret(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
   const plan = buildQueryPlan(request)
 
-  const cacheKey = `research:v4:${JSON.stringify({
+  const cacheKey = `research:v5:${JSON.stringify({
     request,
     model,
   })}`

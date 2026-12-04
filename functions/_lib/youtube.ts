@@ -77,7 +77,6 @@ interface VideoDetails {
 
 interface ChannelDetails {
   id?: unknown
-  snippet?: { title?: unknown }
   statistics?: { subscriberCount?: unknown; videoCount?: unknown }
 }
 
@@ -93,7 +92,6 @@ interface RawVideo {
 }
 
 interface ChannelStats {
-  title: string | null
   subscribers: number | null
   videoCount: number | null
 }
@@ -373,7 +371,7 @@ async function fetchSearchPage(
     videos.push({
       videoId,
       title,
-      description: compactText(snippet.description, 1000),
+      description: compactText(snippet.description, 1500),
       channelId:
         typeof snippet.channelId === 'string' && snippet.channelId.trim()
           ? snippet.channelId.trim()
@@ -442,7 +440,9 @@ async function fetchChannelDetails(
   if (channelIds.length === 0) return statsById
 
   const channelsUrl = new URL('https://www.googleapis.com/youtube/v3/channels')
-  channelsUrl.searchParams.set('part', 'snippet,statistics')
+  // One batched call for every unique channel. Subscriber and video counts are
+  // the real evidence used to distinguish established educators from spam.
+  channelsUrl.searchParams.set('part', 'statistics')
   channelsUrl.searchParams.set('id', channelIds.slice(0, 50).join(','))
   channelsUrl.searchParams.set('key', apiKey)
 
@@ -466,8 +466,6 @@ async function fetchChannelDetails(
   for (const item of items) {
     if (typeof item.id !== 'string') continue
     statsById.set(item.id, {
-      title:
-        typeof item.snippet?.title === 'string' ? compactText(item.snippet.title, 120) : null,
       subscribers: parseCount(item.statistics?.subscriberCount),
       videoCount: parseCount(item.statistics?.videoCount),
     })
@@ -499,7 +497,7 @@ export async function searchYouTubeQueries(
   }
   if (uniqueQueries.length === 0) return empty
 
-  const cacheKey = `youtube:v3:${relevanceLanguage ?? 'any'}:${uniqueQueries.join('|').toLowerCase()}`
+  const cacheKey = `youtube:v4:${relevanceLanguage ?? 'any'}:${uniqueQueries.join('|').toLowerCase()}`
   const cached = await cacheGetJson<YouTubeDiscovery>(cacheKey)
   if (cached) return cached
 
@@ -616,7 +614,7 @@ export async function searchYouTubeQueries(
       videoId: raw.videoId,
       title: compactText(details.snippet?.title, 220) || raw.title,
       url: `https://www.youtube.com/watch?v=${raw.videoId}`,
-      description: compactText(details.snippet?.description, 1000) || raw.description,
+      description: compactText(details.snippet?.description, 1500) || raw.description,
       channelId,
       channelTitle,
       channelSubscribers,

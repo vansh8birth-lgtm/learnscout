@@ -172,7 +172,7 @@ function buildCandidatePayload(candidates: Candidate[]): unknown[] {
     tags: candidate.tags.slice(0, 8),
     searchScore:
       candidate.source === 'tavily' ? Math.round(candidate.score * 100) / 100 : null,
-    excerpt: compactText(candidate.snippet, 360),
+    excerpt: compactText(candidate.snippet, 1500),
   }))
 }
 

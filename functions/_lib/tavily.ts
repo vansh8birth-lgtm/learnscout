@@ -29,7 +29,7 @@ export async function searchTavily(
   deadline: number,
   maxResults = 7,
 ): Promise<TavilyResult[]> {
-  const cacheKey = `tavily:v3:${maxResults}:${query.toLowerCase()}`
+  const cacheKey = `tavily:v4:${maxResults}:${query.toLowerCase()}`
   const cached = await cacheGetJson<TavilyResult[]>(cacheKey)
   if (cached) return cached
 
@@ -123,7 +123,9 @@ export async function searchTavily(
     if (typeof item.title !== 'string' || typeof item.url !== 'string') continue
 
     const title = compactText(item.title, 220)
-    const snippet = compactText(item.content, 700)
+    // Advanced depth returns long page content; keep enough of it for Gemini to
+    // judge syllabus depth, prerequisites and whether the resource is paywalled.
+    const snippet = compactText(item.content, 1500)
     if (title.length < 3 || !snippet) continue
 
     const score = typeof item.score === 'number' && Number.isFinite(item.score) ? item.score : 0

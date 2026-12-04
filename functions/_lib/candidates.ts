@@ -161,6 +161,18 @@ function hasMostlyDevanagari(text: string): boolean {
   return devanagari / letters > 0.2
 }
 
+/**
+ * Catches titles that explicitly advertise a different language, such as
+ * "SQL joins tutorial in Hindi". This is intentionally narrow: it only rejects
+ * a clear language marker, never a title that merely contains a language name.
+ */
+const EXPLICIT_NON_ENGLISH_TITLE =
+  /\b(?:in|with|using)\s+(hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|spanish|french|german|arabic|chinese|japanese|korean|russian|portuguese|italian|dutch|turkish|vietnamese|thai|indonesian)\b/i
+
+function advertisesNonEnglish(title: string): boolean {
+  return EXPLICIT_NON_ENGLISH_TITLE.test(title)
+}
+
 function suitableForFormat(candidate: Candidate, preference: ResearchRequest['resourcePreference']): boolean {
   if (candidate.source === 'youtube') {
     return preference === 'videos' || preference === 'mixed'
@@ -179,7 +191,7 @@ export function webResultToCandidate(result: TavilyResult): Candidate | null {
   if (!domain) return null
 
   const title = compactText(result.title, 220)
-  const snippet = compactText(result.snippet, 700)
+  const snippet = compactText(result.snippet, 1500)
   if (title.length < 3 || snippet.length < 40) return null
 
   return {
@@ -224,7 +236,7 @@ export function videoResultToCandidate(result: YouTubeResult): Candidate | null 
       ]
         .filter(Boolean)
         .join(' '),
-      900,
+      1500,
     ),
     source: 'youtube',
     format: 'video',
@@ -278,7 +290,8 @@ export function filterAndRankCandidates(
 
     if (
       request.language === 'english' &&
-      hasMostlyDevanagari(`${candidate.title} ${candidate.snippet}`)
+      (hasMostlyDevanagari(`${candidate.title} ${candidate.snippet}`) ||
+        advertisesNonEnglish(candidate.title))
     ) {
       continue
     }

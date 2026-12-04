@@ -1,5 +1,7 @@
 import type {
   LinkStatus,
+  Level,
+  LevelFit,
   ResearchRequest,
   ResearchResponse,
   Resource,
@@ -27,9 +29,18 @@ import {
 } from './gemini'
 import { verifyResourceLinks, type LinkCheckResult } from './links'
 import { buildQueryPlan, publicRequest } from './queries'
-import { computeScore, hasLinkPenalty, normalizeBreakdown } from './scoring'
+import {
+  capBreakdown,
+  computeScore,
+  credibilityCapForChannel,
+  freshnessCapFor,
+  hasLinkPenalty,
+  isLevelCompatible,
+  levelFitFor,
+  normalizeBreakdown,
+} from './scoring'
 import { searchTavily } from './tavily'
-import { searchYouTube } from './youtube'
+import { searchYouTubeQueries, type YouTubeDiscovery } from './youtube'
 import { isKnownFreeHost } from './url'
 import { remainingMs } from './utils'
 
@@ -42,6 +53,11 @@ const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 // Evaluating more than this many candidates adds latency and makes a single
 // JSON response harder for Gemini to finish without truncation.
 const MAX_AI_CANDIDATES = 10
+// Server-side quality floor. Gemini's judgement is a signal, not the final word:
+// a resource must pass these gates even if the model selected it.
+const MIN_MATCH_SCORE = 7
+const MIN_RELEVANCE = 2
+const MIN_EVIDENCE = 0.5
 
 interface Discovery {
   candidates: Candidate[]
@@ -56,6 +72,8 @@ interface RankedSelection {
   cost: Cost
   breakdown: ReturnType<typeof normalizeBreakdown>
   score: number
+  levelFit: LevelFit
+  modelSelected: boolean
 }
 
 function baseSummary(
@@ -120,33 +138,40 @@ function selectResources(
   request: ResearchRequest,
   candidates: Candidate[],
   gemini: GeminiOutput,
-): { selections: RankedSelection[]; rejected: string[] } {
+  targetLevel: Level,
+  fastChanging: boolean,
+): {
+  selections: RankedSelection[]
+  rejected: string[]
+  levelRejected: number
+  qualityRejected: number
+  budgetRejected: number
+} {
   const candidateById = new Map(candidates.map((candidate) => [candidate.id, candidate]))
   const evaluationById = new Map(
     gemini.evaluations.map((evaluation) => [evaluation.id, evaluation]),
   )
+  const modelSelected = new Set(gemini.selectedIds.map((id) => id.trim()))
   const selections: RankedSelection[] = []
   const rejected: string[] = []
-  const usedIds = new Set<string>()
+  let levelRejected = 0
+  let qualityRejected = 0
+  let budgetRejected = 0
 
-  for (const rawId of gemini.selectedIds) {
-    if (selections.length >= request.resourceCount) break
-    const id = rawId.trim()
-    if (!id || usedIds.has(id)) continue
-    usedIds.add(id)
-
-    const candidate = candidateById.get(id)
-    const evaluation = evaluationById.get(id)
-    if (!candidate || !evaluation) {
-      rejected.push('The AI referenced a candidate that was not in the researched list.')
-      continue
-    }
+  for (const candidate of candidateById.values()) {
+    const evaluation = evaluationById.get(candidate.id)
+    if (!evaluation) continue
+    // Gemini remains the chooser. The server only verifies that its choices pass
+    // independent evidence, level and score gates; it never substitutes a
+    // candidate the evaluator rejected.
+    if (!modelSelected.has(candidate.id)) continue
 
     if (!evaluation.languageMatch) continue
     if (evaluation.formatMatch === false) continue
 
     const cost = resolveCost(candidate, evaluation.cost)
     if (!allowedByBudget(request, cost)) {
+      budgetRejected += 1
       rejected.push(
         `A candidate was excluded because it could not be confirmed as free for your free-only budget (${candidate.domain}).`,
       )
@@ -156,7 +181,41 @@ function selectResources(
     if (request.resourcePreference === 'videos' && candidate.source !== 'youtube') continue
     if (request.resourcePreference === 'documentation' && candidate.format === 'video') continue
 
-    const breakdown = normalizeBreakdown({
+    const fit = levelFitFor(targetLevel, evaluation.difficulty)
+    if (!isLevelCompatible(targetLevel, evaluation.difficulty)) {
+      levelRejected += 1
+      rejected.push(
+        `"${candidate.title}" was assessed as ${evaluation.difficulty} difficulty rather than the target level (${targetLevel}).`,
+      )
+      continue
+    }
+
+    if (candidate.source === 'youtube') {
+      const officialChannel = candidate.channelCredibility === 'official'
+
+      if (candidate.durationMinutes === null || candidate.durationMinutes < 3) {
+        qualityRejected += 1
+        rejected.push(`"${candidate.title}" was too short to be a learning resource.`)
+        continue
+      }
+      if (candidate.viewCount === null || candidate.viewCount <= 0) {
+        qualityRejected += 1
+        rejected.push(`"${candidate.title}" had no verifiable view statistics.`)
+        continue
+      }
+      if (
+        candidate.viewCount >= 1000 &&
+        candidate.likeCount === 0 &&
+        candidate.commentCount === 0 &&
+        !officialChannel
+      ) {
+        qualityRejected += 1
+        rejected.push(`"${candidate.title}" showed no credible audience engagement.`)
+        continue
+      }
+    }
+
+    const rawBreakdown = normalizeBreakdown({
       goalAndLevel: evaluation.relevance,
       credibility: evaluation.credibility,
       coverage: evaluation.coverage,
@@ -165,16 +224,91 @@ function selectResources(
       evidence: evaluation.evidence,
     })
 
+    const caps: Partial<Record<ScoreKey, number>> = {
+      freshness: freshnessCapFor(fastChanging, candidate.publishedDate),
+    }
+
+    if (candidate.source === 'youtube') {
+      caps.credibility = credibilityCapForChannel(
+        candidate.channelCredibility ?? 'unknown',
+      )
+      // Missing real statistics weaken the evidence criterion; they are never
+      // replaced with guessed numbers.
+      if (
+        candidate.likeCount === null ||
+        candidate.commentCount === null ||
+        candidate.viewCount === null ||
+        candidate.durationMinutes === null
+      ) {
+        caps.evidence = 0.25
+      }
+    }
+
+    const breakdown = capBreakdown(rawBreakdown, caps)
+    const score = computeScore(breakdown)
+
+    if (
+      evaluation.relevance < MIN_RELEVANCE ||
+      evaluation.evidence < MIN_EVIDENCE ||
+      score < MIN_MATCH_SCORE
+    ) {
+      qualityRejected += 1
+      rejected.push(
+        `"${candidate.title}" scored ${score.toFixed(1)}/10 after evidence checks, below the ${MIN_MATCH_SCORE}/10 quality floor.`,
+      )
+      continue
+    }
+
     selections.push({
       candidate,
       evaluation,
       cost,
       breakdown,
-      score: computeScore(breakdown),
+      score,
+      levelFit: fit,
+      modelSelected: modelSelected.has(candidate.id),
     })
   }
 
-  return { selections, rejected }
+  selections.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    if (Number(b.modelSelected) !== Number(a.modelSelected)) {
+      return Number(b.modelSelected) - Number(a.modelSelected)
+    }
+    if (b.evaluation.relevance !== a.evaluation.relevance) {
+      return b.evaluation.relevance - a.evaluation.relevance
+    }
+    return b.candidate.discoveryScore - a.candidate.discoveryScore
+  })
+
+  const picked: RankedSelection[] = []
+  const usedKeys = new Set<string>()
+
+  for (const selection of selections) {
+    if (picked.length >= request.resourceCount) break
+    const key =
+      selection.candidate.source === 'youtube'
+        ? `channel:${selection.candidate.author.toLowerCase()}`
+        : `domain:${selection.candidate.domain}`
+    if (usedKeys.has(key)) continue
+    usedKeys.add(key)
+    picked.push(selection)
+  }
+
+  // A mixed brief should show a real mix when both providers produced a
+  // qualifying resource. The replaced item still passed every quality gate.
+  if (request.resourcePreference === 'mixed' && picked.length >= 2) {
+    const hasVideo = picked.some((selection) => selection.candidate.source === 'youtube')
+    if (!hasVideo) {
+      const bestVideo = selections.find(
+        (selection) =>
+          selection.candidate.source === 'youtube' && !picked.includes(selection),
+      )
+      if (bestVideo) picked[picked.length - 1] = bestVideo
+    }
+  }
+
+  return { selections: picked, rejected, levelRejected, qualityRejected, budgetRejected }
 }
 
 function mapResources(selections: RankedSelection[], linkResults: Map<string, LinkCheckResult>): Resource[] {
@@ -225,6 +359,14 @@ function mapResources(selections: RankedSelection[], linkResults: Map<string, Li
       thumbnailUrl: candidate.source === 'youtube' ? candidate.thumbnailUrl : null,
       durationMinutes: candidate.durationMinutes,
       viewCount: candidate.viewCount,
+      likeCount: candidate.likeCount,
+      commentCount: candidate.commentCount,
+      channelSubscribers: candidate.channelSubscribers,
+      channelVideoCount: candidate.channelVideoCount,
+      channelCredibility: candidate.channelCredibility,
+      engagementRate: candidate.engagementRate,
+      difficulty: evaluation.difficulty,
+      levelFit: selection.levelFit,
     }
   })
 }
@@ -386,57 +528,47 @@ async function discover(
       return
     }
 
-    const settled = await Promise.allSettled(
-      plan.youtube.map((query) =>
-        searchYouTube(query, youtubeKey, deadline, plan.relevanceLanguage),
-      ),
-    )
-    queryCount += plan.youtube.length
-    let fulfilled = 0
-    let firstError: AppError | null = null
-    const seen = new Set<string>()
-
-    for (const outcome of settled) {
-      if (outcome.status === 'rejected') {
-        if (!firstError && outcome.reason instanceof AppError) firstError = outcome.reason
-        continue
-      }
-      fulfilled += 1
-      for (const result of outcome.value) {
-        if (seen.has(result.videoId)) continue
-        seen.add(result.videoId)
-        const candidate = videoResultToCandidate(result)
-        if (candidate) candidates.push(candidate)
-      }
-    }
-
-    if (fulfilled === 0) {
+    let discovery: YouTubeDiscovery
+    try {
+      discovery = await searchYouTubeQueries(
+        plan.youtube,
+        youtubeKey,
+        deadline,
+        plan.relevanceLanguage,
+      )
+    } catch (error) {
       if (canDegrade && tavilyKey) {
         providerWarnings.push(
           'Video search did not respond, so this result uses web search only. Consider retrying for videos.',
         )
         return
       }
-      throw (
-        firstError ??
-        new AppError({
-          code: 'video_unavailable',
-          status: 502,
-          message: 'The video search service returned no usable response. Please try again.',
-          service: 'youtube',
-          logDetail: 'All YouTube queries failed',
-        })
-      )
+      if (error instanceof AppError) throw error
+      throw new AppError({
+        code: 'video_unavailable',
+        status: 502,
+        message: 'The video search service returned no usable response. Please try again.',
+        service: 'youtube',
+        logDetail: 'YouTube discovery failed unexpectedly',
+      })
+    }
+
+    queryCount += plan.youtube.length
+    providerWarnings.push(...discovery.warnings)
+
+    const seen = new Set<string>()
+    for (const result of discovery.results) {
+      if (seen.has(result.videoId)) continue
+      seen.add(result.videoId)
+      const candidate = videoResultToCandidate(result)
+      if (candidate) candidates.push(candidate)
     }
 
     servicesUsed.push('YouTube Data API')
-    if (candidates.every((candidate) => candidate.source !== 'youtube')) {
+    if (discovery.results.length === 0) {
       providerWarnings.push(
-        'YouTube returned no videos longer than three minutes for this brief. Very short or live videos were excluded.',
+        'YouTube returned no videos that passed the duration, traction and engagement gates for this brief.',
       )
-    }
-    if (fulfilled < settled.length) {
-      providerWarnings.push('Some video searches did not complete, so fewer videos were reviewed.')
     }
   }
 
@@ -491,7 +623,7 @@ export async function runResearch(
   const model = readSecret(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
   const plan = buildQueryPlan(request)
 
-  const cacheKey = `research:v3:${JSON.stringify({
+  const cacheKey = `research:v4:${JSON.stringify({
     request,
     model,
   })}`
@@ -558,10 +690,17 @@ export async function runResearch(
       : 1,
     freshnessMode: plan.fastChanging ? 'fast-changing' : 'stable',
     languageName: plan.languageName,
+    targetLevel: plan.nextLevel,
     deadline,
   })
 
-  const { selections, rejected } = selectResources(request, filtered, gemini)
+  const { selections, rejected } = selectResources(
+    request,
+    filtered,
+    gemini,
+    plan.nextLevel,
+    plan.fastChanging,
+  )
 
   if (selections.length === 0) {
     const response = emptyResponse(

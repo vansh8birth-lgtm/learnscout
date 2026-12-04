@@ -18,7 +18,7 @@ export interface GeminiEvaluation {
   budgetMatch: boolean
   cost: 'free' | 'paid' | 'freemium' | 'unknown'
   format: ResourceFormat
-  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'unknown'
+  difficulty: 'complete-beginner' | 'beginner' | 'intermediate' | 'advanced' | 'unknown'
   teaches: string
   whySelected: string
   bestFor: string
@@ -74,7 +74,9 @@ const EvaluationSchema = z.object({
   budgetMatch: z.boolean().catch(false),
   cost: z.enum(['free', 'paid', 'freemium', 'unknown']).catch('unknown'),
   format: z.enum(['video', 'documentation', 'article', 'course', 'other']).catch('other'),
-  difficulty: z.enum(['beginner', 'intermediate', 'advanced', 'unknown']).catch('unknown'),
+  difficulty: z
+    .enum(['complete-beginner', 'beginner', 'intermediate', 'advanced', 'unknown'])
+    .catch('unknown'),
   teaches: text(700),
   whySelected: text(700),
   bestFor: text(450),
@@ -111,10 +113,14 @@ const OutputSchema = z.object({
 })
 
 const LEVEL_DESCRIPTIONS: Record<ResearchRequest['level'], string> = {
-  'complete-beginner': 'No prior knowledge. Prerequisites must be introduced from zero.',
-  beginner: 'Knows a few basics; needs structure, explanation and guided practice.',
-  intermediate: 'Comfortable with the fundamentals; ready for deeper, less hand-held material.',
-  advanced: 'Wants specialised, primary-source or research-level coverage.',
+  'complete-beginner':
+    'No prior knowledge at all. The resource must introduce terminology, setup and first steps from zero and must not assume prior syntax or tools.',
+  beginner:
+    'Knows a few basics; needs structured foundational explanations, guided practice and a clear sequence.',
+  intermediate:
+    'Comfortable with the fundamentals; ready for real workflows, architecture, debugging and project work. Basic "what is a variable" material is too easy.',
+  advanced:
+    'Wants deep internals, production patterns, optimisation, research papers or complex system design. Surface-level overviews are too basic.',
 }
 
 const GOAL_DESCRIPTIONS: Record<ResearchRequest['goal'], string> = {
@@ -141,8 +147,9 @@ function goalText(request: ResearchRequest): string {
 }
 
 function buildCandidatePayload(candidates: Candidate[]): unknown[] {
-  // Deliberately compact: shorter excerpts keep the prompt small and leave the
-  // model more room to finish its JSON before any output limit is reached.
+  // Deliberately compact, but every real YouTube statistic the server has is
+  // included so Gemini can judge depth, traction and credibility instead of
+  // guessing from a title.
   return candidates.map((candidate) => ({
     id: candidate.id,
     title: compactText(candidate.title, 180),
@@ -153,7 +160,19 @@ function buildCandidatePayload(candidates: Candidate[]): unknown[] {
     publishedDate: candidate.publishedDate,
     durationMinutes: candidate.durationMinutes,
     viewCount: candidate.viewCount,
-    excerpt: compactText(candidate.snippet, 280),
+    likeCount: candidate.likeCount,
+    commentCount: candidate.commentCount,
+    channelSubscribers: candidate.channelSubscribers,
+    channelVideoCount: candidate.channelVideoCount,
+    channelCredibility: candidate.channelCredibility,
+    engagementRate:
+      candidate.engagementRate === null
+        ? null
+        : `${(candidate.engagementRate * 100).toFixed(2)}%`,
+    tags: candidate.tags.slice(0, 8),
+    searchScore:
+      candidate.source === 'tavily' ? Math.round(candidate.score * 100) / 100 : null,
+    excerpt: compactText(candidate.snippet, 360),
   }))
 }
 
@@ -161,10 +180,11 @@ function buildPrompt(input: {
   request: ResearchRequest
   candidates: Candidate[]
   stageNumber: number
+  targetLevel: ResearchRequest['level']
   freshnessMode: 'fast-changing' | 'stable'
   languageName: string
 }): { system: string; user: string } {
-  const { request, candidates, stageNumber, freshnessMode, languageName } = input
+  const { request, candidates, stageNumber, targetLevel, freshnessMode, languageName } = input
   const isNextStage = request.mode === 'next-stage' && stageNumber > 1
 
   const system = [
@@ -188,8 +208,9 @@ function buildPrompt(input: {
     JSON.stringify(
       {
         topic: request.topic,
-        level: request.level,
-        levelDescription: LEVEL_DESCRIPTIONS[request.level],
+        targetLevel: targetLevel,
+        targetLevelDescription: LEVEL_DESCRIPTIONS[targetLevel],
+        originalLevel: request.level,
         goal: request.goal,
         goalDescription: goalText(request),
         budget: request.budget,
@@ -207,32 +228,51 @@ function buildPrompt(input: {
       2,
     ),
     '',
+    `TARGET LEVEL FOR THIS STAGE: ${targetLevel}. ${LEVEL_DESCRIPTIONS[targetLevel]}`,
+    'STRICT LEVEL-MATCHING RULES (a keyword match is not enough):',
+    '- complete-beginner: select only material that starts from zero, explains terminology, includes setup, and never assumes prior syntax. Disqualify anything that begins with intermediate syntax, skips installation, or assumes another language/tool.',
+    '- beginner: select structured foundational material with clear explanations and guided exercises. Disqualify intermediate/advanced material and material that is only a scattered collection of tips.',
+    '- intermediate: select practical architecture, real-world workflows, debugging and project-building material. Disqualify absolute-beginner introductions, "what is a variable" content, and surface-level listicles.',
+    '- advanced: select deep internals, optimisation, production patterns, research-level material or complex system design. Disqualify introductory overviews, beginner courses and shallow "top 10 tips" content.',
+    '- If the available evidence does not let you judge the level confidently, set difficulty to "unknown" and do not select that candidate.',
+    '',
+    'YOUTUBE EVIDENCE RULES (use the supplied real statistics):',
+    '- Treat duration under 3 minutes as a micro-clip, not a learning resource. Never select one.',
+    '- A very recent upload with negligible views, likes or comments is not proven quality. Recency alone must never earn a high score.',
+    '- Use viewCount, likeCount, commentCount, engagementRate, channelSubscribers and channelVideoCount together. High views with no engagement, or a tiny unknown channel with a brand-new upload, should score low on credibility and evidence.',
+    '- An official or established channel can support credibility, but still judge the specific video’s depth and level fit.',
+    '- Use the description excerpt and tags as evidence of coverage. Do not infer topics that are not supported by them.',
+    '',
     `FRESHNESS MODE: ${freshnessMode}.`,
     freshnessMode === 'fast-changing'
       ? 'This is a fast-changing subject. Prefer material that is current, or official documentation that is actively maintained. Penalise clearly outdated material, but do not reward a recent date if the content is shallow. A missing date is neutral, not disqualifying.'
       : 'This is a stable subject. Older, clearer, proven material can score full freshness marks. Date alone must not determine quality; penalise only evidence of obsolescence.',
     '',
     'SCORING RUBRIC (give each candidate ALL of these numeric values):',
-    '- relevance (0 to 3): 3 = strong match for topic, goal and level; 2 = relevant but some level/goal mismatch; 1 = tangential; 0 = unsuitable. Decimals allowed (0.5 steps).',
-    '- credibility (0 to 2): 2 = official documentation, recognised institution or established educator; 1 = generally reputable with variable quality; 0 = unknown or unreliable.',
-    '- coverage (0 to 2): 2 = comprehensive and coherent sequence; 1 = partial coverage; 0 = thin or fragmented.',
-    '- freshness (0 to 1): 1 = current or evergreen; 0.5 = some age but still valid; 0 = clearly outdated for this subject.',
+    '- relevance (0 to 3): 3 = strong match for topic, goal and target level; 2 = relevant but with a real level or goal mismatch; 1 = tangential; 0 = unsuitable. A level mismatch must cap relevance at 1.5. Decimals allowed (0.5 steps).',
+    '- credibility (0 to 2): 2 = official documentation, recognised institution or established educator with real channel evidence; 1 = generally reputable but variable; 0 = unknown, clickbait or no credible track record.',
+    '- coverage (0 to 2): 2 = comprehensive, coherent sequence that actually teaches the subject; 1 = partial coverage; 0 = thin, fragmented, clickbait or mostly filler.',
+    '- freshness (0 to 1): 1 = current or evergreen; 0.5 = some age but still valid; 0 = clearly outdated for this subject. Recency alone is never a quality signal.',
     '- preference (0 to 1): 1 = matches format, language, budget and duration; 0.5 = mostly matches; 0 = conflicts.',
-    '- evidence (0 to 1): 1 = rich, specific source evidence; 0.5 = partial; 0 = very thin evidence.',
+    '- evidence (0 to 1): 1 = rich, specific evidence (real description/tags/statistics or substantial page content); 0.5 = partial; 0 = title only or very thin evidence.',
     'Also set languageMatch, formatMatch and budgetMatch boolean values based on the evidence.',
+    'Set difficulty to exactly one of: complete-beginner, beginner, intermediate, advanced, unknown. Base it on what the resource actually assumes and teaches, not on marketing words alone. Use unknown only when the evidence genuinely cannot support a judgement.',
     'Cost must be one of: free, paid, freemium, unknown. If the excerpt does not establish pricing, use unknown. Freemium means substantial free content with optional payment.',
     '',
     'HARD SELECTION RULES:',
     `- Select at most ${request.resourceCount} resource(s). Select exactly that number only if enough candidates are genuinely suitable; otherwise select fewer. Never pad with weak matches.`,
     '- Do not select a candidate with languageMatch=false or formatMatch=false.',
+    '- Do not select a candidate whose difficulty is unknown or does not match the target level. A keyword match with the wrong level is a rejection, not a compromise.',
+    '- Do not select a YouTube video shorter than 3 minutes, a live stream, or a video with no credible traction evidence. A brand-new low-view upload is not acceptable merely because it is recent.',
+    '- Disqualify clickbait titles, shallow listicles, SEO filler, reposted content and anything whose coverage cannot be supported by the supplied description, tags or page excerpt.',
     '- If budget is "free", do not select a paid resource. Freemium is acceptable only if substantial free content is evidenced. If budget is "paid", free resources are still allowed.',
-    '- Do not select two resources that teach essentially the same material from the same creator.',
+    '- Do not select two resources that teach essentially the same material from the same creator or website.',
     '- A video must not be selected as documentation, and a documentation page must not be selected when the learner requested videos only.',
     '- If no candidate is suitable, return an empty selectedIds array. That is better than a bad recommendation.',
     '',
     'TEXT FIELDS REQUIRED FOR EVERY EVALUATED CANDIDATE (keep each field short so the JSON stays complete):',
     '- teaches: at most about 45 words on what the resource actually covers, based only on evidence.',
-    '- whySelected: at most about 45 words, an evidence-based reason it fits (or does not fit) this learner.',
+    '- whySelected: at most about 45 words, an evidence-based reason it fits (or does not fit) this learner at the target level. Mention concrete evidence such as duration, depth, project focus or channel track record when relevant.',
     '- bestFor: at most about 15 words on who should use it.',
     '- advantages: 2 to 3 short points, each at most 15 words.',
     '- limitations: 1 to 3 short points, each at most 15 words.',
@@ -240,7 +280,7 @@ function buildPrompt(input: {
     '- scoreNote: an object with the exact keys goalAndLevel, credibility, coverage, freshness, preferenceMatch, evidence, each at most about 15 words justifying that score.',
     '',
     'ROADMAP:',
-    `- Build ${STAGE_COUNTS[request.level]} for the learner${isNextStage ? ', starting at the NEXT level after the completed material' : ''}.`,
+    `- Build ${STAGE_COUNTS[targetLevel]} for the learner${isNextStage ? ', starting at the NEXT level after the completed material' : ''}.`,
     isNextStage
       ? '- Do not repeat completed stage names or completed concepts. Progressively raise difficulty. Do not re-teach fundamentals that were already completed.'
       : '- Do not place advanced material before its prerequisites. Start at the learner’s stated level.',
@@ -472,6 +512,7 @@ export async function evaluateWithGemini(input: {
   request: ResearchRequest
   candidates: Candidate[]
   stageNumber: number
+  targetLevel: ResearchRequest['level']
   freshnessMode: 'fast-changing' | 'stable'
   languageName: string
   deadline: number

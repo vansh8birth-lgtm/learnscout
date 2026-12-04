@@ -13,14 +13,22 @@ import {
   Info,
   Languages,
   Link2,
+  MessageSquare,
   Minus,
   Sparkles,
+  ThumbsUp,
   Users,
   Wallet,
   X,
 } from 'lucide-react'
 import { ScoreRing } from '@/components/ScoreRing'
-import { COST_LABELS, FORMAT_DISPLAY, LINK_STATUS_LABELS } from '@/utils/labels'
+import {
+  COST_LABELS,
+  DIFFICULTY_LABELS,
+  FORMAT_DISPLAY,
+  LEVEL_FIT_LABELS,
+  LINK_STATUS_LABELS,
+} from '@/utils/labels'
 import { formatCount, formatDate, formatDuration } from '@/utils/format'
 import { SCORING_CRITERIA, type Cost, type LinkStatus, type Resource } from '@/types'
 import { isScoreConsistent, scoreBand, scoreFromBreakdown } from '@/utils/scoring'
@@ -52,6 +60,26 @@ export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element
   const published = formatDate(resource.publishedDate)
   const duration = formatDuration(resource.durationMinutes)
   const views = formatCount(resource.viewCount)
+  const likes = formatCount(resource.likeCount)
+  const comments = formatCount(resource.commentCount)
+  const subscribers = formatCount(resource.channelSubscribers)
+  const engagement =
+    resource.engagementRate !== null && resource.engagementRate !== undefined
+      ? `${(resource.engagementRate * 100).toFixed(1)}%`
+      : null
+  const publishedYear = (() => {
+    if (!resource.publishedDate) return null
+    const date = new Date(resource.publishedDate)
+    return Number.isNaN(date.getTime()) ? null : date.getFullYear()
+  })()
+  const difficulty =
+    resource.difficulty && resource.difficulty !== 'unknown'
+      ? DIFFICULTY_LABELS[resource.difficulty]
+      : null
+  const levelFit =
+    resource.levelFit && resource.levelFit !== 'unknown'
+      ? LEVEL_FIT_LABELS[resource.levelFit]
+      : null
   const showsThumbnail = resource.format === 'video' && Boolean(resource.thumbnailUrl)
 
   return (
@@ -134,7 +162,11 @@ export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element
           </span>
           <span className="pill" title="Date reported by the source; not every source provides one">
             <CalendarDays className="h-3 w-3" aria-hidden="true" />
-            {published ? `Published ${published}` : 'Date not stated'}
+            {published
+              ? resource.format === 'video' && publishedYear
+                ? `Published ${publishedYear}`
+                : `Published ${published}`
+              : 'Date not stated'}
           </span>
           {duration ? (
             <span className="pill">
@@ -146,6 +178,42 @@ export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element
             <span className="pill">
               <Users className="h-3 w-3" aria-hidden="true" />
               {views} views
+            </span>
+          ) : null}
+          {likes ? (
+            <span className="pill" title="Real like count reported by YouTube">
+              <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+              {likes} likes
+            </span>
+          ) : null}
+          {comments ? (
+            <span className="pill" title="Real comment count reported by YouTube">
+              <MessageSquare className="h-3 w-3" aria-hidden="true" />
+              {comments} comments
+            </span>
+          ) : null}
+          {subscribers ? (
+            <span className="pill" title="Real subscriber count reported by YouTube">
+              <Users className="h-3 w-3" aria-hidden="true" />
+              {subscribers} subscribers
+            </span>
+          ) : null}
+          {engagement ? (
+            <span className="pill" title="Likes as a share of views">
+              <Gauge className="h-3 w-3" aria-hidden="true" />
+              {engagement} engagement
+            </span>
+          ) : null}
+          {difficulty ? (
+            <span className="pill" title="Difficulty assessed from the resource itself">
+              <Gauge className="h-3 w-3" aria-hidden="true" />
+              {difficulty}
+            </span>
+          ) : null}
+          {levelFit ? (
+            <span className="pill" title="Server-side level gate result">
+              <CircleCheck className="h-3 w-3" aria-hidden="true" />
+              {levelFit}
             </span>
           ) : null}
           <span className="pill" title="The API that returned this candidate">

@@ -1,10 +1,12 @@
 import type {
   Budget,
   Cost,
+  Difficulty,
   DurationPreference,
   Goal,
   LanguageChoice,
   Level,
+  LevelFit,
   LinkStatus,
   ResourceFormat,
   ResourcePreference,
@@ -15,6 +17,20 @@ export const LEVEL_LABELS: Record<Level, string> = {
   beginner: 'Beginner',
   intermediate: 'Intermediate',
   advanced: 'Advanced',
+}
+
+export const DIFFICULTY_LABELS: Record<Exclude<Difficulty, 'unknown'>, string> = {
+  'complete-beginner': 'Starts from zero',
+  beginner: 'Beginner level',
+  intermediate: 'Intermediate level',
+  advanced: 'Advanced level',
+}
+
+export const LEVEL_FIT_LABELS: Record<LevelFit, string> = {
+  'within-level': 'Matches your level',
+  'too-easy': 'Easier than your level',
+  'too-advanced': 'More advanced than your level',
+  unknown: 'Level not confirmed',
 }
 
 export const GOAL_LABELS: Record<Goal, string> = {

@@ -43,6 +43,15 @@ const COSTS = new Set(['free', 'paid', 'freemium', 'unknown'])
 const LINK_STATUSES = new Set(['verified', 'unverified', 'unavailable', 'not-checked'])
 const AUTHOR_LABELS = new Set(['Channel', 'Publisher'])
 const SOURCES = new Set(['tavily', 'youtube'])
+const DIFFICULTIES = new Set([
+  'complete-beginner',
+  'beginner',
+  'intermediate',
+  'advanced',
+  'unknown',
+])
+const LEVEL_FITS = new Set(['within-level', 'too-easy', 'too-advanced', 'unknown'])
+const CHANNEL_CREDIBILITIES = new Set(['official', 'established', 'emerging', 'unknown'])
 const NOTE_KEYS = [
   'goalAndLevel',
   'credibility',
@@ -161,7 +170,17 @@ function isResource(value: unknown): boolean {
     isEnum(value.source, SOURCES) &&
     isNullableHttpUrl(value.thumbnailUrl) &&
     isNullableNumber(value.durationMinutes) &&
-    isNullableNumber(value.viewCount)
+    isNullableNumber(value.viewCount) &&
+    (value.likeCount === undefined || isNullableNumber(value.likeCount)) &&
+    (value.commentCount === undefined || isNullableNumber(value.commentCount)) &&
+    (value.channelSubscribers === undefined || isNullableNumber(value.channelSubscribers)) &&
+    (value.channelVideoCount === undefined || isNullableNumber(value.channelVideoCount)) &&
+    (value.engagementRate === undefined || isNullableNumber(value.engagementRate)) &&
+    (value.channelCredibility === undefined ||
+      value.channelCredibility === null ||
+      isEnum(value.channelCredibility, CHANNEL_CREDIBILITIES)) &&
+    (value.difficulty === undefined || isEnum(value.difficulty, DIFFICULTIES)) &&
+    (value.levelFit === undefined || isEnum(value.levelFit, LEVEL_FITS))
   )
 }
 

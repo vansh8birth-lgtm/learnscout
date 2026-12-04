@@ -29,7 +29,7 @@ export async function searchTavily(
   deadline: number,
   maxResults = 7,
 ): Promise<TavilyResult[]> {
-  const cacheKey = `tavily:v2:${maxResults}:${query.toLowerCase()}`
+  const cacheKey = `tavily:v3:${maxResults}:${query.toLowerCase()}`
   const cached = await cacheGetJson<TavilyResult[]>(cacheKey)
   if (cached) return cached
 
@@ -45,7 +45,7 @@ export async function searchTavily(
         },
         body: JSON.stringify({
           query,
-          search_depth: 'basic',
+          search_depth: 'advanced',
           topic: 'general',
           max_results: Math.min(10, Math.max(3, maxResults)),
           include_answer: false,

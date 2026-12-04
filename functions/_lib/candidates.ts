@@ -1,6 +1,6 @@
-import type { ResearchRequest, ResourceFormat } from '../../src/types'
+import type { ChannelCredibility, ResearchRequest, ResourceFormat } from '../../src/types'
 import type { TavilyResult } from './tavily'
-import type { YouTubeResult } from './youtube'
+import { youtubeDiscoveryScore, type YouTubeResult } from './youtube'
 import {
   domainOf,
   isSafePublicUrl,
@@ -25,6 +25,16 @@ export interface Candidate {
   score: number
   durationMinutes: number | null
   viewCount: number | null
+  likeCount: number | null
+  commentCount: number | null
+  channelId: string | null
+  channelSubscribers: number | null
+  channelVideoCount: number | null
+  channelCredibility: ChannelCredibility | null
+  engagementRate: number | null
+  tags: string[]
+  /** Pre-AI discovery quality used only to order candidates, never as the match score. */
+  discoveryScore: number
   thumbnailUrl: string | null
 }
 
@@ -60,6 +70,31 @@ const COURSE_HOSTS = [
   'alison.com',
   'open.edu',
 ]
+
+/**
+ * Platforms whose primary catalogue is paid. When the learner asks for a free
+ * budget and enough free alternatives exist, these are removed so paid SEO
+ * landing pages do not crowd out genuinely free material.
+ */
+const PAID_PLATFORM_HOSTS = [
+  'udemy.com',
+  'pluralsight.com',
+  'datacamp.com',
+  'skillshare.com',
+  'masterclass.com',
+  'linkedin.com',
+  'lynda.com',
+  'udacity.com',
+  'alison.com',
+]
+
+function isLikelyPaidPlatform(domain: string): boolean {
+  return PAID_PLATFORM_HOSTS.some((host) => domain === host || domain.endsWith(`.${host}`))
+}
+
+function isOfficialDocumentationHost(domain: string): boolean {
+  return DOC_HOSTS.some((host) => domain === host || domain.endsWith(`.${host}`))
+}
 
 function isYouTubeHost(hostname: string): boolean {
   return (
@@ -161,6 +196,15 @@ export function webResultToCandidate(result: TavilyResult): Candidate | null {
     score: result.score,
     durationMinutes: null,
     viewCount: null,
+    likeCount: null,
+    commentCount: null,
+    channelId: null,
+    channelSubscribers: null,
+    channelVideoCount: null,
+    channelCredibility: null,
+    engagementRate: null,
+    tags: [],
+    discoveryScore: result.score,
     thumbnailUrl: null,
   }
 }
@@ -180,7 +224,7 @@ export function videoResultToCandidate(result: YouTubeResult): Candidate | null 
       ]
         .filter(Boolean)
         .join(' '),
-      700,
+      900,
     ),
     source: 'youtube',
     format: 'video',
@@ -191,6 +235,15 @@ export function videoResultToCandidate(result: YouTubeResult): Candidate | null 
     score: 0,
     durationMinutes: result.durationMinutes,
     viewCount: result.viewCount,
+    likeCount: result.likeCount,
+    commentCount: result.commentCount,
+    channelId: result.channelId,
+    channelSubscribers: result.channelSubscribers,
+    channelVideoCount: result.channelVideoCount,
+    channelCredibility: result.channelCredibility,
+    engagementRate: result.engagementRate,
+    tags: result.tags,
+    discoveryScore: youtubeDiscoveryScore(result),
     thumbnailUrl: result.thumbnailUrl,
   }
 }
@@ -237,7 +290,7 @@ export function filterAndRankCandidates(
   const sortAndDedupe = (input: Candidate[]): Candidate[] => {
     const sorted = [...input].sort((a, b) => {
       if (a.source === 'youtube' && b.source === 'youtube') {
-        return (b.viewCount ?? 0) - (a.viewCount ?? 0)
+        return (b.discoveryScore || b.viewCount || 0) - (a.discoveryScore || a.viewCount || 0)
       }
       return b.score - a.score
     })
@@ -256,16 +309,86 @@ export function filterAndRankCandidates(
     return kept
   }
 
-  const uniqueWeb = sortAndDedupe(web)
+  const uniqueWebAll = sortAndDedupe(web)
+  let uniqueWeb = uniqueWebAll
+  if (request.budget === 'free') {
+    const freeAlternatives = uniqueWebAll.filter(
+      (candidate) => !isLikelyPaidPlatform(candidate.domain),
+    )
+    // Only remove paid-first platforms when enough free alternatives remain.
+    if (freeAlternatives.length >= 4) uniqueWeb = freeAlternatives
+  }
   const uniqueVideo = sortAndDedupe(video)
+
+  // At most one page per domain first; official documentation may take a second
+  // slot if the pool is otherwise too small. A second pass allows two per domain
+  // only when necessary, so one website cannot fill the shortlist.
+  const selectDiverseWeb = (input: Candidate[], limit: number): Candidate[] => {
+    const picked: Candidate[] = []
+    const domainCounts = new Map<string, number>()
+    const firstPassLimit = (domain: string): number =>
+      isOfficialDocumentationHost(domain) ? 2 : 1
+
+    for (const candidate of input) {
+      if (picked.length >= limit) break
+      const count = domainCounts.get(candidate.domain) ?? 0
+      if (count >= firstPassLimit(candidate.domain)) continue
+      picked.push(candidate)
+      domainCounts.set(candidate.domain, count + 1)
+    }
+
+    if (picked.length < limit) {
+      for (const candidate of input) {
+        if (picked.length >= limit) break
+        if (picked.includes(candidate)) continue
+        const count = domainCounts.get(candidate.domain) ?? 0
+        if (count >= 2) continue
+        picked.push(candidate)
+        domainCounts.set(candidate.domain, count + 1)
+      }
+    }
+
+    return picked
+  }
+
+  // Alternate web and video so a mixed request cannot be filled by one provider
+  // alone (the previous implementation sliced web first and dropped every video).
+  const takeBalanced = (
+    webPool: Candidate[],
+    videoPool: Candidate[],
+    limit: number,
+  ): Candidate[] => {
+    const picked: Candidate[] = []
+    let webIndex = 0
+    let videoIndex = 0
+    while (picked.length < limit && (webIndex < webPool.length || videoIndex < videoPool.length)) {
+      const web = webPool[webIndex]
+      if (web) {
+        picked.push(web)
+        webIndex += 1
+      }
+      if (picked.length < limit) {
+        const video = videoPool[videoIndex]
+        if (video) {
+          picked.push(video)
+          videoIndex += 1
+        }
+      }
+    }
+    return picked
+  }
 
   let selected: Candidate[]
   if (request.resourcePreference === 'videos') {
     selected = uniqueVideo.slice(0, 12)
   } else if (request.resourcePreference === 'mixed') {
-    selected = [...uniqueWeb.slice(0, 10), ...uniqueVideo.slice(0, 6)]
+    selected = takeBalanced(
+      selectDiverseWeb(uniqueWeb, 12),
+      uniqueVideo.slice(0, 8),
+      12,
+    )
   } else {
-    selected = uniqueWeb.slice(0, MAX_CANDIDATES)
+    selected = selectDiverseWeb(uniqueWeb, MAX_CANDIDATES)
   }
 
   return selected.map((candidate, index) => ({ ...candidate, id: `c${index + 1}` }))

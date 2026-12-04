@@ -1,4 +1,12 @@
-import type { LinkStatus, ScoreBreakdown, ScoreKey } from '../../src/types'
+import type {
+  ChannelCredibility,
+  Difficulty,
+  Level,
+  LevelFit,
+  LinkStatus,
+  ScoreBreakdown,
+  ScoreKey,
+} from '../../src/types'
 
 /** Server-side copy of the published scoring maxima. */
 export const SCORE_MAX: Record<ScoreKey, number> = {
@@ -8,6 +16,77 @@ export const SCORE_MAX: Record<ScoreKey, number> = {
   freshness: 1,
   preferenceMatch: 1,
   evidence: 1,
+}
+
+const LEVEL_ORDER: Difficulty[] = ['complete-beginner', 'beginner', 'intermediate', 'advanced']
+
+/**
+ * Strict level gate used after Gemini has assessed a candidate. A beginner who
+ * asks for "Beginner" may still use a genuinely from-zero course, but every
+ * other level must match exactly. Unknown difficulty is not accepted as proof.
+ */
+export function levelFitFor(requested: Level, assessed: Difficulty): LevelFit {
+  if (assessed === 'unknown') return 'unknown'
+  const requestedIndex = LEVEL_ORDER.indexOf(requested)
+  const assessedIndex = LEVEL_ORDER.indexOf(assessed)
+  if (requestedIndex === -1 || assessedIndex === -1) return 'unknown'
+
+  if (requested === 'beginner' && assessed === 'complete-beginner') return 'within-level'
+  if (requestedIndex === assessedIndex) return 'within-level'
+  return assessedIndex < requestedIndex ? 'too-easy' : 'too-advanced'
+}
+
+export function isLevelCompatible(requested: Level, assessed: Difficulty): boolean {
+  return levelFitFor(requested, assessed) === 'within-level'
+}
+
+export function credibilityCapForChannel(credibility: ChannelCredibility): number {
+  switch (credibility) {
+    case 'official':
+      return 2
+    case 'established':
+      return 1.5
+    case 'emerging':
+      return 1
+    default:
+      return 0.5
+  }
+}
+
+/**
+ * Fast-changing topics should not earn full freshness marks for old material.
+ * Stable subjects are not penalised for age; Gemini still judges obsolescence.
+ */
+export function freshnessCapFor(
+  fastChanging: boolean,
+  publishedDate: string | null,
+  now = new Date(),
+): number {
+  if (!fastChanging) return 1
+  if (!publishedDate) return 0.5
+
+  const published = new Date(publishedDate)
+  if (Number.isNaN(published.getTime())) return 0.5
+
+  const ageYears = (now.getTime() - published.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+  if (ageYears > 5) return 0
+  if (ageYears > 3) return 0.25
+  if (ageYears > 2.5) return 0.5
+  return 1
+}
+
+export function capBreakdown(
+  breakdown: ScoreBreakdown,
+  caps: Partial<Record<ScoreKey, number>>,
+): ScoreBreakdown {
+  const capped: ScoreBreakdown = { ...breakdown }
+  for (const key of Object.keys(SCORE_MAX) as ScoreKey[]) {
+    const cap = caps[key]
+    if (typeof cap === 'number' && Number.isFinite(cap)) {
+      capped[key] = Math.min(capped[key], cap)
+    }
+  }
+  return normalizeBreakdown(capped)
 }
 
 export function clampCriterion(key: ScoreKey, value: unknown): number {

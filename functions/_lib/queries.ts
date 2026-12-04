@@ -36,6 +36,13 @@ const FORMAT_WORDS: Record<ResearchRequest['resourcePreference'], string> = {
   mixed: 'courses tutorials and documentation',
 }
 
+const LEVEL_SEARCH_FOCUS: Record<Level, string> = {
+  'complete-beginner': 'absolute beginner',
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+}
+
 const FAST_CHANGING_KEYWORDS = [
   'ai',
   'a.i.',
@@ -184,6 +191,11 @@ function add(list: string[], query: string): void {
 /**
  * Builds focused, format-aware queries. Search engines receive only the topic
  * and preferences — never the user's additional free text verbatim.
+ *
+ * Tavily gets three intent-driven web queries (official docs, courses/articles,
+ * or a balanced mix). YouTube gets three level-specific video queries; the last
+ * one is fetched in viewCount order to surface proven popular material rather
+ * than only very recent uploads.
  */
 export function buildQueryPlan(input: ResearchRequest): QueryPlan {
   const topic = compactText(input.topic, 120)
@@ -191,6 +203,7 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
   const isNextStage = input.mode === 'next-stage' && stageNumber > 1
   const nextLevel = levelForStage(input.level, stageNumber)
   const level = levelPhrase(nextLevel, isNextStage)
+  const levelFocus = LEVEL_SEARCH_FOCUS[nextLevel]
   const language = requestedLanguage(input)
   const fastChanging = isFastChangingTopic(topic)
   const year = new Date().getUTCFullYear()
@@ -206,39 +219,37 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
   const youtube: string[] = []
 
   if (input.resourcePreference !== 'videos') {
-    if (input.resourcePreference === 'documentation') {
-      add(tavily, `${topic} official documentation tutorial ${level}${language.suffix}`)
-    } else if (input.resourcePreference === 'articles') {
-      add(tavily, `${topicPart} best articles and guides ${level}${language.suffix}`)
-    } else if (input.resourcePreference === 'courses') {
-      add(tavily, `${topicPart} best online course ${level}${language.suffix}`)
-    } else {
-      add(tavily, `${topicPart} best courses tutorials and documentation ${level}${language.suffix}`)
-    }
-
     if (isNextStage) {
-      add(tavily, `${topic} ${level} ${goal} next steps${language.suffix}`)
+      add(tavily, `${topic} ${level} next steps continuation${language.suffix}`)
       add(
         tavily,
         `${topic} ${completedConcept || completedStage || 'fundamentals'} advanced continuation${language.suffix}`,
       )
       add(tavily, `${topic} advanced project-based ${formatWord}${language.suffix}${yearSuffix}`)
+    } else if (input.resourcePreference === 'documentation') {
+      add(tavily, `${topic} official documentation reference guide ${level}${language.suffix}`)
+      add(tavily, `${budgetWord}${topic} handbook complete tutorial ${level}${language.suffix}`)
+      add(tavily, `${topic} documentation examples ${goal} ${level}${language.suffix}${yearSuffix}`)
+    } else if (input.resourcePreference === 'courses') {
+      add(tavily, `${topicPart} best online course ${level}${language.suffix}`)
+      add(tavily, `${topic} university open course ${level}${language.suffix}`)
+      add(tavily, `${topic} structured curriculum learning path ${level}${language.suffix}${yearSuffix}`)
+    } else if (input.resourcePreference === 'articles') {
+      add(tavily, `${topicPart} best guides and articles ${level}${language.suffix}`)
+      add(tavily, `${topic} ${goal} tutorial ${level}${language.suffix}`)
+      add(tavily, `${topic} reputable engineering blog ${level}${language.suffix}${yearSuffix}`)
     } else {
-      add(tavily, `${topic} ${goal} ${level}${language.suffix}`)
-      if (input.resourcePreference !== 'documentation') {
-        add(tavily, `${topic} official documentation tutorial${yearSuffix}`)
+      add(tavily, `${topicPart} best courses tutorials and documentation ${level}${language.suffix}`)
+      add(tavily, `${topic} official documentation ${level}${language.suffix}`)
+      add(tavily, `${topic} ${goal} ${level}${yearSuffix}${language.suffix}`)
+    }
+
+    if (!isNextStage) {
+      if (input.duration === 'short') {
+        add(tavily, `${topic} short crash course ${level}${language.suffix}`)
+      } else if (input.duration === 'in-depth') {
+        add(tavily, `${topic} complete in-depth guide ${level}${language.suffix}`)
       }
-      add(tavily, `${topic} learning path roadmap ${level}${language.suffix}`)
-    }
-
-    if (input.duration === 'short') {
-      add(tavily, `${topic} short crash course ${level}${language.suffix}`)
-    } else if (input.duration === 'in-depth') {
-      add(tavily, `${topic} complete in-depth guide ${level}${language.suffix}`)
-    }
-
-    if (fastChanging) {
-      add(tavily, `${topic} latest official ${formatWord} ${year}${language.suffix}`)
     }
   }
 
@@ -254,11 +265,15 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
       `${topic} ${level} ${isNextStage ? `advanced ${videoKind}` : videoKind}${language.suffix}`,
     )
     add(youtube, `${topic} ${goal} video tutorial ${level}${language.suffix}`)
+    add(
+      youtube,
+      `${topic} ${nextLevel === 'advanced' ? 'advanced deep dive' : `${levelFocus} project`} tutorial ${level}${language.suffix}`,
+    )
   }
 
   return {
-    tavily: tavily.slice(0, 4),
-    youtube: youtube.slice(0, 2),
+    tavily: tavily.slice(0, 3),
+    youtube: youtube.slice(0, 3),
     languageName: language.name,
     relevanceLanguage: language.relevance,
     fastChanging,

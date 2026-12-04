@@ -14,7 +14,19 @@ import {
   normalizeUrlForComparison,
   titlesAreSimilar,
 } from '../functions/_lib/url'
-import { computeScore, hasLinkPenalty, normalizeBreakdown } from '../functions/_lib/scoring'
+import {
+  computeScore,
+  hasLinkPenalty,
+  freshnessCapFor,
+  isLevelCompatible,
+  levelFitFor,
+  normalizeBreakdown,
+} from '../functions/_lib/scoring'
+import {
+  parseIsoDuration,
+  passesRelaxedVideoGate,
+  passesStrictVideoGate,
+} from '../functions/_lib/youtube'
 import { collectFieldErrors, researchRequestSchema } from '../functions/_lib/schema'
 import { runResearch } from '../functions/_lib/research'
 import { evaluateWithGemini } from '../functions/_lib/gemini'
@@ -73,6 +85,15 @@ function makeCandidate(overrides: Partial<Candidate> & Pick<Candidate, 'id' | 't
     score: 0.8,
     durationMinutes: null,
     viewCount: null,
+    likeCount: null,
+    commentCount: null,
+    channelId: null,
+    channelSubscribers: null,
+    channelVideoCount: null,
+    channelCredibility: null,
+    engagementRate: null,
+    tags: [],
+    discoveryScore: 0.8,
     thumbnailUrl: null,
     ...overrides,
   }
@@ -481,7 +502,7 @@ async function main(): Promise<void> {
       id,
       relevance,
       credibility: 2,
-      coverage: id === 'c3' ? 1.5 : 2,
+      coverage: id === 'c2' ? 1.5 : 2,
       freshness: 1,
       preference: 1,
       evidence: 1,
@@ -489,8 +510,8 @@ async function main(): Promise<void> {
       formatMatch: true,
       budgetMatch: cost !== 'paid',
       cost,
-      format: id === 'c3' ? 'video' : 'article',
-      difficulty: 'beginner',
+      format: id === 'c2' ? 'video' : 'article',
+      difficulty: 'complete-beginner',
       teaches: `Real content for ${id}`,
       whySelected: `Matches the brief for ${id}`,
       bestFor: 'Beginners',
@@ -556,9 +577,11 @@ async function main(): Promise<void> {
                 snippet: {
                   title: 'Python Full Course',
                   description: 'A long-form beginner video course with projects and exercises.',
+                  channelId: 'UCexample1234567890',
                   channelTitle: 'Example Channel',
                   publishedAt: '2024-05-01T00:00:00Z',
                   liveBroadcastContent: 'none',
+                  tags: ['python', 'beginner', 'full course'],
                 },
               },
             ],
@@ -570,8 +593,28 @@ async function main(): Promise<void> {
             items: [
               {
                 id: 'abcdefghijk',
+                snippet: {
+                  title: 'Python Full Course',
+                  description: 'A long-form beginner video course with projects and exercises.',
+                  channelId: 'UCexample1234567890',
+                  channelTitle: 'Example Channel',
+                  publishedAt: '2024-05-01T00:00:00Z',
+                  tags: ['python', 'beginner', 'full course'],
+                },
                 contentDetails: { duration: 'PT1H2M' },
-                statistics: { viewCount: '120000' },
+                statistics: { viewCount: '120000', likeCount: '5400', commentCount: '320' },
+              },
+            ],
+          })
+        }
+
+        if (url.includes('youtube/v3/channels')) {
+          return json({
+            items: [
+              {
+                id: 'UCexample1234567890',
+                snippet: { title: 'Example Channel' },
+                statistics: { subscriberCount: '500000', videoCount: '240' },
               },
             ],
           })
@@ -589,8 +632,8 @@ async function main(): Promise<void> {
                       text: JSON.stringify({
                         evaluations: [
                           evaluation('c1', 'free', 3),
-                          evaluation('c2', 'paid', 2.5),
-                          evaluation('c3', 'free', 2.5),
+                          evaluation('c2', 'free', 2.5),
+                          evaluation('c3', 'paid', 2.5),
                         ],
                         selectedIds: ['c1', 'c2', 'c3'],
                         summary: 'Two suitable resources were found for this brief.',
@@ -747,6 +790,7 @@ async function main(): Promise<void> {
           }),
         ],
         stageNumber: 1,
+        targetLevel: baseRequest.level,
         freshnessMode: 'stable',
         languageName: 'English',
         deadline: Date.now() + 60_000,
@@ -790,6 +834,7 @@ async function main(): Promise<void> {
           }),
         ],
         stageNumber: 1,
+        targetLevel: baseRequest.level,
         freshnessMode: 'stable',
         languageName: 'English',
         deadline: Date.now() + 60_000,
@@ -840,6 +885,7 @@ async function main(): Promise<void> {
           }),
         ],
         stageNumber: 1,
+        targetLevel: baseRequest.level,
         freshnessMode: 'stable',
         languageName: 'English',
         deadline: Date.now() + 60_000,
@@ -884,6 +930,7 @@ async function main(): Promise<void> {
           }),
         ],
         stageNumber: 1,
+        targetLevel: baseRequest.level,
         freshnessMode: 'stable',
         languageName: 'English',
         deadline: Date.now() + 60_000,
@@ -929,6 +976,7 @@ async function main(): Promise<void> {
               }),
             ],
             stageNumber: 1,
+            targetLevel: baseRequest.level,
             freshnessMode: 'stable',
             languageName: 'English',
             deadline: Date.now() + 60_000,
@@ -1121,6 +1169,105 @@ async function main(): Promise<void> {
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  await test('ISO-8601 video durations are parsed correctly', () => {
+    assert.equal(parseIsoDuration('PT1H2M'), 3720)
+    assert.equal(parseIsoDuration('PT45S'), 45)
+    assert.equal(parseIsoDuration('P1DT2H'), 93600)
+    assert.equal(parseIsoDuration('not-a-duration'), null)
+  })
+
+  await test('strict video gates reject short, low-traction and zero-engagement videos', () => {
+    const good = {
+      durationSeconds: 900,
+      viewCount: 50_000,
+      likeCount: 1_000,
+      commentCount: 80,
+      channelCredibility: 'unknown' as const,
+    }
+    assert.equal(passesStrictVideoGate(good), true)
+    assert.equal(passesStrictVideoGate({ ...good, durationSeconds: 120 }), false)
+    assert.equal(passesStrictVideoGate({ ...good, viewCount: 500 }), false)
+    assert.equal(
+      passesStrictVideoGate({ ...good, viewCount: 5_000, likeCount: 0, commentCount: 0 }),
+      false,
+    )
+    assert.equal(
+      passesStrictVideoGate({ ...good, viewCount: 500, channelCredibility: 'official' }),
+      true,
+    )
+    assert.equal(
+      passesRelaxedVideoGate({ ...good, viewCount: 300, likeCount: 2, commentCount: 0 }),
+      true,
+    )
+    assert.equal(
+      passesRelaxedVideoGate({ ...good, viewCount: 300, likeCount: 0, commentCount: 0 }),
+      false,
+    )
+  })
+
+  await test('level gate rejects easier and harder material', () => {
+    assert.equal(isLevelCompatible('complete-beginner', 'complete-beginner'), true)
+    assert.equal(isLevelCompatible('complete-beginner', 'beginner'), false)
+    assert.equal(isLevelCompatible('beginner', 'complete-beginner'), true)
+    assert.equal(isLevelCompatible('intermediate', 'beginner'), false)
+    assert.equal(isLevelCompatible('advanced', 'intermediate'), false)
+    assert.equal(isLevelCompatible('advanced', 'unknown'), false)
+    assert.equal(levelFitFor('intermediate', 'advanced'), 'too-advanced')
+  })
+
+  await test('freshness caps only penalise old fast-changing material', () => {
+    const now = new Date('2026-06-01T00:00:00Z')
+    assert.equal(freshnessCapFor(false, '2010-01-01T00:00:00Z', now), 1)
+    assert.equal(freshnessCapFor(true, '2025-06-01T00:00:00Z', now), 1)
+    assert.equal(freshnessCapFor(true, '2022-01-01T00:00:00Z', now), 0.25)
+    assert.equal(freshnessCapFor(true, '2018-01-01T00:00:00Z', now), 0)
+  })
+
+  await test('one website cannot dominate the web candidate pool', () => {
+    const candidates = [
+      makeCandidate({
+        id: 'same1',
+        title: 'Python loops explained',
+        url: 'https://same.example.com/loops',
+        domain: 'same.example.com',
+      }),
+      makeCandidate({
+        id: 'same2',
+        title: 'Python functions explained',
+        url: 'https://same.example.com/functions',
+        domain: 'same.example.com',
+      }),
+      makeCandidate({
+        id: 'same3',
+        title: 'Python files explained',
+        url: 'https://same.example.com/files',
+        domain: 'same.example.com',
+      }),
+      makeCandidate({
+        id: 'other1',
+        title: 'Complete Python handbook',
+        url: 'https://other.example.org/handbook',
+        domain: 'other.example.org',
+      }),
+      makeCandidate({
+        id: 'other2',
+        title: 'Python language reference',
+        url: 'https://another.example.net/reference',
+        domain: 'another.example.net',
+      }),
+    ]
+
+    const filtered = filterAndRankCandidates(candidates, {
+      request: { ...baseRequest, resourcePreference: 'articles', resourceCount: 3 },
+    })
+
+    assert.ok(filtered.length >= 3, 'expected enough diverse candidates')
+    assert.ok(
+      filtered.filter((candidate) => candidate.domain === 'same.example.com').length <= 2,
+      'a single domain should not fill the candidate pool',
+    )
   })
 
   console.log(`\n${passed} passed, ${failed} failed\n`)

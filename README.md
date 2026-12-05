@@ -2,6 +2,8 @@
 
 **Learn Anything. Find the Right Path.**
 
+**Live Website:** [https://learnscout.pages.dev](https://learnscout.pages.dev)
+
 LearnScout is a learning-resource discovery app. You describe what you want to learn, and it searches the live web and YouTube, asks Google Gemini to evaluate only the real candidates it was given, then ranks and explains a short list of resources and builds a staged learning roadmap.
 
 The important promise is honesty: **LearnScout never invents a resource.** Titles, authors, URLs, dates and prices always come from a real search result. Gemini only chooses and explains among those candidates. If nothing good is found, the app says so instead of filling the page with made-up links.

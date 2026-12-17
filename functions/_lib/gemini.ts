@@ -314,6 +314,7 @@ class GeminiOutputError extends AppError {
   readonly retryable: boolean
 
   constructor(message: string, logDetail: string, retryable: boolean) {
+    console.error("AI_INVALID_DETAIL:", logDetail)
     super({ code: 'ai_invalid', status: 502, message, service: 'gemini', logDetail })
     this.retryable = retryable
   }

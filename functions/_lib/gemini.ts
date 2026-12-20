@@ -4,6 +4,7 @@ import type { Candidate } from './candidates'
 import { AppError } from './errors'
 import { fetchWithTimeout, readJsonSafely } from './http'
 import { compactText, errorName, remainingMs } from './utils'
+import { isKnownFreeHost, isSafePublicUrl, titleTokens } from './url'
 
 export interface GeminiEvaluation {
   id: string
@@ -30,9 +31,14 @@ export interface GeminiEvaluation {
 
 export interface GeminiRoadmapStage {
   name: string
-  objective: string
+  /** What the learner will learn in this step. */
+  goal: string
+  /** One concise line explaining why this step matters. */
+  whyItMatters: string
   concepts: string[]
-  resourceIds: string[]
+  /** Single best real candidate id for this step. */
+  bestLinkId: string
+  /** One concrete small thing to build or do. */
   practice: string
   miniProject: string
   progressCriteria: string[]
@@ -52,6 +58,8 @@ export interface GeminiOutput {
   summary: string
   warnings: string[]
   roadmap: GeminiRoadmap | null
+  /** True when the result was ranked server-side because every AI model was busy. */
+  heuristic?: boolean
 }
 
 const text = (max: number) => z.string().max(max).catch('')
@@ -88,9 +96,10 @@ const EvaluationSchema = z.object({
 
 const RoadmapStageSchema = z.object({
   name: text(180),
-  objective: text(800),
+  goal: text(800),
+  whyItMatters: text(400),
   concepts: textList(8, 120),
-  resourceIds: z.array(z.string().max(40)).max(6).catch([]),
+  bestLinkId: z.string().max(40).catch(''),
   practice: text(600),
   miniProject: text(600),
   progressCriteria: textList(8, 260),
@@ -147,33 +156,16 @@ function goalText(request: ResearchRequest): string {
 }
 
 function buildCandidatePayload(candidates: Candidate[]): unknown[] {
-  // Deliberately compact, but every real YouTube statistic the server has is
-  // included so Gemini can judge depth, traction and credibility instead of
-  // guessing from a title.
-  return candidates.map((candidate) => ({
-    id: candidate.id,
-    title: compactText(candidate.title, 180),
-    domain: candidate.domain,
-    source: candidate.source,
-    format: candidate.format,
-    author: compactText(candidate.author, 80),
-    publishedDate: candidate.publishedDate,
-    durationMinutes: candidate.durationMinutes,
-    viewCount: candidate.viewCount,
-    likeCount: candidate.likeCount,
-    commentCount: candidate.commentCount,
-    channelSubscribers: candidate.channelSubscribers,
-    channelVideoCount: candidate.channelVideoCount,
-    channelCredibility: candidate.channelCredibility,
-    engagementRate:
-      candidate.engagementRate === null
-        ? null
-        : `${(candidate.engagementRate * 100).toFixed(2)}%`,
-    tags: candidate.tags.slice(0, 8),
-    searchScore:
-      candidate.source === 'tavily' ? Math.round(candidate.score * 100) / 100 : null,
-    excerpt: compactText(candidate.snippet, 1500),
-  }))
+  // Keep the prompt lean: only the fields needed to judge relevance and level.
+  // A fake/shortened snippet also avoids MAX_TOKENS truncation on large pools.
+  return candidates
+    .filter((candidate) => isSafePublicUrl(candidate.url))
+    .map((candidate) => ({
+      id: candidate.id,
+      title: compactText(candidate.title, 180),
+      url: candidate.url,
+      snippet: compactText(candidate.snippet, 200),
+    }))
 }
 
 function buildPrompt(input: {
@@ -236,12 +228,11 @@ function buildPrompt(input: {
     '- advanced: select deep internals, optimisation, production patterns, research-level material or complex system design. Disqualify introductory overviews, beginner courses and shallow "top 10 tips" content.',
     '- If the available evidence does not let you judge the level confidently, set difficulty to "unknown" and do not select that candidate.',
     '',
-    'YOUTUBE EVIDENCE RULES (use the supplied real statistics):',
-    '- Treat duration under 3 minutes as a micro-clip, not a learning resource. Never select one.',
-    '- A very recent upload with negligible views, likes or comments is not proven quality. Recency alone must never earn a high score.',
-    '- Use viewCount, likeCount, commentCount, engagementRate, channelSubscribers and channelVideoCount together. High views with no engagement, or a tiny unknown channel with a brand-new upload, should score low on credibility and evidence.',
-    '- An official or established channel can support credibility, but still judge the specific video’s depth and level fit.',
-    '- Use the description excerpt and tags as evidence of coverage. Do not infer topics that are not supported by them.',
+    'EVIDENCE RULES (candidate payload is intentionally limited):',
+    '- Each candidate contains only id, title, url and a short snippet (about 200 characters). Judge relevance, depth and level only from those fields.',
+    '- Never infer view counts, subscriber counts, durations, prices or dates that are not written in the supplied snippet. If evidence is missing, use the unknown enum or "Not confirmed".',
+    '- A clickbait title, a pure listicle, a heavily promotional page, or a snippet that does not actually cover the topic should score low on coverage and evidence.',
+    '- Do not assume a course is free unless the snippet explicitly says so. A paid platform title alone should score as paid or unknown, never free.',
     '',
     `FRESHNESS MODE: ${freshnessMode}.`,
     freshnessMode === 'fast-changing'
@@ -250,11 +241,11 @@ function buildPrompt(input: {
     '',
     'SCORING RUBRIC (give each candidate ALL of these numeric values):',
     '- relevance (0 to 3): 3 = strong match for topic, goal and target level; 2 = relevant but with a real level or goal mismatch; 1 = tangential; 0 = unsuitable. A level mismatch must cap relevance at 1.5. Decimals allowed (0.5 steps).',
-    '- credibility (0 to 2): 2 = official documentation, recognised institution or established educator with real channel evidence; 1 = generally reputable but variable; 0 = unknown, clickbait or no credible track record.',
-    '- coverage (0 to 2): 2 = comprehensive, coherent sequence that actually teaches the subject; 1 = partial coverage; 0 = thin, fragmented, clickbait or mostly filler.',
-    '- freshness (0 to 1): 1 = current or evergreen; 0.5 = some age but still valid; 0 = clearly outdated for this subject. Recency alone is never a quality signal.',
+    '- credibility (0 to 2): 2 = official documentation, recognised institution or clearly established publisher; 1 = generally reputable but variable; 0 = unknown, clickbait or no credible track record.',
+    '- coverage (0 to 2): 2 = snippet clearly shows a comprehensive, coherent sequence that teaches the subject; 1 = partial coverage; 0 = thin, fragmented, clickbait or mostly filler.',
+    '- freshness (0 to 1): 1 = current or evergreen; 0.5 = some age but still valid; 0 = clearly outdated for this subject. Recency alone is never a quality signal; use 1 for stable evergreen material unless the snippet shows obsolescence.',
     '- preference (0 to 1): 1 = matches format, language, budget and duration; 0.5 = mostly matches; 0 = conflicts.',
-    '- evidence (0 to 1): 1 = rich, specific evidence (real description/tags/statistics or substantial page content); 0.5 = partial; 0 = title only or very thin evidence.',
+    '- evidence (0 to 1): 1 = specific, useful snippet evidence (prerequisites, syllabus, concrete topics); 0.5 = partial; 0 = title only or generic marketing copy.',
     'Also set languageMatch, formatMatch and budgetMatch boolean values based on the evidence.',
     'Set difficulty to exactly one of: complete-beginner, beginner, intermediate, advanced, unknown. Base it on what the resource actually assumes and teaches, not on marketing words alone. Use unknown only when the evidence genuinely cannot support a judgement.',
     'Cost must be one of: free, paid, freemium, unknown. If the excerpt does not establish pricing, use unknown. Freemium means substantial free content with optional payment.',
@@ -263,8 +254,7 @@ function buildPrompt(input: {
     `- Select at most ${request.resourceCount} resource(s). Select exactly that number only if enough candidates are genuinely suitable; otherwise select fewer. Never pad with weak matches.`,
     '- Do not select a candidate with languageMatch=false or formatMatch=false.',
     '- Do not select a candidate whose difficulty is unknown or does not match the target level. A keyword match with the wrong level is a rejection, not a compromise.',
-    '- Do not select a YouTube video shorter than 3 minutes, a live stream, or a video with no credible traction evidence. A brand-new low-view upload is not acceptable merely because it is recent.',
-    '- Disqualify clickbait titles, shallow listicles, SEO filler, reposted content and anything whose coverage cannot be supported by the supplied description, tags or page excerpt.',
+    '- Do not select a candidate whose snippet shows clickbait, shallow listicles, SEO filler, reposted content or no actual teaching evidence.',
     '- If budget is "free", do not select a paid resource. Freemium is acceptable only if substantial free content is evidenced. If budget is "paid", free resources are still allowed.',
     '- Do not select two resources that teach essentially the same material from the same creator or website.',
     '- A video must not be selected as documentation, and a documentation page must not be selected when the learner requested videos only.',
@@ -284,9 +274,13 @@ function buildPrompt(input: {
     isNextStage
       ? '- Do not repeat completed stage names or completed concepts. Progressively raise difficulty. Do not re-teach fundamentals that were already completed.'
       : '- Do not place advanced material before its prerequisites. Start at the learner’s stated level.',
-    '- Each stage needs: name, objective, concepts, resourceIds, practice, miniProject, progressCriteria, estimatedTime.',
-    '- resourceIds may contain only ids from your selectedIds array. It is fine for some stages to reuse selected resources.',
-    '- practice must describe an active exercise. miniProject must be a small, concrete deliverable. progressCriteria must list observable abilities that signal readiness to advance.',
+    '- Each stage must include: name, goal, whyItMatters, concepts, bestLinkId, practice, miniProject, progressCriteria, estimatedTime.',
+    '- goal: one clear sentence on what the learner will actually learn in this step.',
+    '- whyItMatters: one concise line explaining why this step matters for the learner’s goal.',
+    '- practice (Action / Practice): one concrete small thing to build, write, solve or try. It must be doable immediately after the step.',
+    '- bestLinkId: exactly ONE candidate id from your selectedIds array — the single best real resource for this step. Never invent an id or a URL. If no selected resource fits, use an empty string.',
+    '- bestLinkId must be a real retrieved candidate id from selectedIds; do not reuse one id for every stage when different stages clearly need different sources.',
+    '- concepts should be 2 to 5 short topics. miniProject must be a small concrete deliverable. progressCriteria must list observable abilities that signal readiness to advance.',
     '- totalEstimatedTime and estimatedTime are honest ranges such as "1–2 weeks" or "4–6 hours".',
     '',
     'LANGUAGE:',
@@ -301,7 +295,7 @@ function buildPrompt(input: {
     JSON.stringify(candidateList, null, 2),
     '',
     'RETURN THIS JSON SHAPE (all keys required):',
-    '{"evaluations":[{"id":"<candidate id>","relevance":0,"credibility":0,"coverage":0,"freshness":0,"preference":0,"evidence":0,"languageMatch":true,"formatMatch":true,"budgetMatch":true,"cost":"unknown","format":"other","difficulty":"unknown","teaches":"","whySelected":"","bestFor":"","advantages":[],"limitations":[],"prerequisites":[],"scoreNote":{"goalAndLevel":"","credibility":"","coverage":"","freshness":"","preferenceMatch":"","evidence":""}}],"selectedIds":[],"summary":"","warnings":[],"roadmap":null}',
+    '{"evaluations":[{"id":"<candidate id>","relevance":0,"credibility":0,"coverage":0,"freshness":0,"preference":0,"evidence":0,"languageMatch":true,"formatMatch":true,"budgetMatch":true,"cost":"unknown","format":"other","difficulty":"unknown","teaches":"","whySelected":"","bestFor":"","advantages":[],"limitations":[],"prerequisites":[],"scoreNote":{"goalAndLevel":"","credibility":"","coverage":"","freshness":"","preferenceMatch":"","evidence":""}}],"selectedIds":[],"summary":"","warnings":[],"roadmap":{"title":"","overview":"","totalEstimatedTime":null,"stages":[{"name":"","goal":"","whyItMatters":"","concepts":[],"bestLinkId":"","practice":"","miniProject":"","progressCriteria":[],"estimatedTime":null}]}}',
     '',
     'Evaluate every candidate exactly once. Then choose selectedIds using the rules above. Return only the JSON object.',
   ].join('\n')
@@ -471,40 +465,222 @@ function parseGeminiResponse(body: unknown): GeminiOutput {
   }
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
+// AI model fallback chain. Each attempt targets the next model instead of
+// retrying the same overloaded endpoint.
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.6-flash',
+  'gemma-4-31b-it',
+] as const
 
-// Gemini can take a while on larger briefs. A single attempt is allowed up to
-// 45 seconds rather than the previous ~26 seconds, and transient failures are
-// retried while enough of the overall request budget remains.
-const MAX_GEMINI_ATTEMPTS = 3
 const GEMINI_ATTEMPT_TIMEOUT_MS = 45_000
 // Link verification and response assembly need a slice of the overall budget.
 const LINK_CHECK_RESERVE_MS = 10_000
 const MIN_ATTEMPT_WINDOW_MS = 6_000
-const RETRY_BACKOFF_MS = [1_000, 2_000] as const
+
+const HEURISTIC_WARNING =
+  'AI evaluation was unavailable because every configured model was busy (503/429). These recommendations are a heuristic fallback ranked from real search results by topic relevance and source signals; they were not evaluated by AI.'
 
 function canStartAttempt(deadline: number): boolean {
   return remainingMs(deadline) - LINK_CHECK_RESERVE_MS >= MIN_ATTEMPT_WINDOW_MS
 }
 
-function retryDelayMs(attempt: number): number {
-  const index = Math.min(attempt, RETRY_BACKOFF_MS.length - 1)
-  return RETRY_BACKOFF_MS[index] ?? 1_000
-}
-
-function logRetry(attempt: number, reason: string, delayMs: number): void {
+function logModelFallback(
+  failedModel: string,
+  status: number | 'timeout' | 'network' | 'invalid_output',
+  nextModel: string | null,
+): void {
   // Logs contain no prompts, keys or candidate content.
   console.warn(
     JSON.stringify({
       level: 'warn',
-      event: 'gemini_retry',
-      attempt: attempt + 1,
-      reason,
-      delayMs,
+      event: 'gemini_model_fallback',
+      failedModel,
+      status,
+      nextModel,
     }),
   )
+}
+
+function inferHeuristicCost(candidate: Candidate): GeminiEvaluation['cost'] {
+  if (candidate.source === 'youtube') return 'free'
+  if (isKnownFreeHost(candidate.domain)) return 'free'
+  const text = `${candidate.title} ${candidate.snippet}`.toLowerCase()
+  if (/\b(?:price|pricing|paid|subscription|enroll|buy now|checkout|\$\d+)\b/.test(text)) {
+    return 'paid'
+  }
+  if (/\bfree\b/.test(text)) return 'free'
+  return 'unknown'
+}
+
+function heuristicTopicOverlap(topic: string, candidate: Candidate): number {
+  const topicTokens = titleTokens(topic)
+  if (topicTokens.size === 0) return 0.5
+  const candidateTokens = titleTokens(
+    `${candidate.title} ${compactText(candidate.snippet, 200)}`,
+  )
+  let matches = 0
+  for (const token of topicTokens) {
+    if (candidateTokens.has(token)) matches += 1
+  }
+  return matches / topicTokens.size
+}
+
+function buildHeuristicEvaluation(
+  candidate: Candidate,
+  input: {
+    request: ResearchRequest
+    freshnessMode: 'fast-changing' | 'stable'
+  },
+): GeminiEvaluation {
+  const overlap = heuristicTopicOverlap(input.request.topic, candidate)
+  const relevance = Math.round(Math.min(3, 2 + overlap) * 10) / 10
+  const cost = inferHeuristicCost(candidate)
+
+  const credibility =
+    candidate.source === 'youtube'
+      ? candidate.channelCredibility === 'official'
+        ? 2
+        : candidate.channelCredibility === 'established'
+          ? 1.5
+          : candidate.channelCredibility === 'emerging'
+            ? 1
+            : 1
+      : isKnownFreeHost(candidate.domain)
+        ? 2
+        : 1.5
+
+  const hasRichSnippet = candidate.snippet.length >= 120
+  const coverage = hasRichSnippet ? 1.5 : 1
+  const evidence =
+    candidate.source === 'youtube'
+      ? candidate.viewCount !== null
+        ? 1
+        : 0.75
+      : hasRichSnippet
+        ? 1
+        : 0.75
+
+  let freshness = 1
+  if (input.freshnessMode === 'fast-changing') {
+    const published = candidate.publishedDate ? new Date(candidate.publishedDate).getTime() : NaN
+    const twoYearsMs = 2 * 365.25 * 24 * 60 * 60 * 1000
+    freshness = Number.isFinite(published) && Date.now() - published <= twoYearsMs ? 1 : 0.5
+  }
+
+  const snippet = compactText(candidate.snippet, 220)
+
+  return {
+    id: candidate.id,
+    relevance,
+    credibility,
+    coverage,
+    freshness,
+    preference: 1,
+    evidence,
+    languageMatch: true,
+    formatMatch: true,
+    budgetMatch: input.request.budget !== 'free' || cost === 'free' || cost === 'freemium',
+    cost,
+    format: candidate.source === 'youtube' ? 'video' : candidate.format,
+    difficulty: 'unknown',
+    teaches: snippet || 'Not confirmed by the available snippet evidence.',
+    whySelected:
+      'Heuristic fallback match from a real search result; AI evaluation was unavailable for this request.',
+    bestFor: 'Learners who want a real source matching this topic and format.',
+    advantages: ['Real search result', 'Passed format, language and safety filters'],
+    limitations: ['Ranked heuristically while the AI evaluation service was unavailable'],
+    prerequisites: [],
+    scoreNote: {
+      goalAndLevel: 'Estimated from topic keyword overlap while AI scoring was unavailable.',
+      credibility: 'Estimated only from the publisher domain or channel signal.',
+      coverage: 'Estimated from the length and specificity of the retrieved snippet.',
+      freshness: 'Estimated from publication date and topic stability.',
+      preferenceMatch: 'Estimated from the format, budget and language filters.',
+      evidence: 'Estimated from real search metadata and snippet presence.',
+    },
+  }
+}
+
+function heuristicRankScore(evaluation: GeminiEvaluation, candidate: Candidate): number {
+  return (
+    evaluation.relevance * 3 +
+    evaluation.evidence * 2 +
+    evaluation.coverage +
+    (candidate.discoveryScore || 0) +
+    (isKnownFreeHost(candidate.domain) ? 0.4 : 0)
+  )
+}
+
+/**
+ * Produces a clearly-flagged fallback from real search candidates when every
+ * configured AI model is busy. No URLs or titles are invented: every entry is
+ * copied from the already-fetched candidate list.
+ */
+function buildHeuristicOutput(input: {
+  request: ResearchRequest
+  candidates: Candidate[]
+  freshnessMode: 'fast-changing' | 'stable'
+}): GeminiOutput {
+  const entries = input.candidates
+    .filter((candidate) => isSafePublicUrl(candidate.url))
+    .map((candidate) => {
+      const evaluation = buildHeuristicEvaluation(candidate, input)
+      return {
+        candidate,
+        evaluation,
+        rank: heuristicRankScore(evaluation, candidate),
+      }
+    })
+    .sort(
+      (a, b) =>
+        b.rank - a.rank ||
+        (b.candidate.discoveryScore || 0) - (a.candidate.discoveryScore || 0),
+    )
+
+  const pickCount = Math.min(
+    entries.length,
+    Math.max(input.request.resourceCount + 2, 4),
+  )
+  const selected = entries.slice(0, pickCount)
+
+  const roadmap: GeminiRoadmap | null =
+    selected.length === 0
+      ? null
+      : {
+          title: `Heuristic learning path for ${compactText(input.request.topic, 120)}`,
+          overview:
+            'This path was assembled from real search results while AI evaluation was unavailable. Treat the order as a basic starting point, not a personalised plan.',
+          totalEstimatedTime: null,
+          stages: selected.slice(0, 3).map(({ candidate }, index) => {
+            const title = compactText(candidate.title, 110)
+            return {
+              name: `Step ${index + 1}: ${title}`,
+              goal: `Learn the core ideas taught by “${title}”.`,
+              whyItMatters:
+                'Matches your topic and preferred source using real search signals while AI evaluation was unavailable.',
+              concepts: [],
+              bestLinkId: candidate.id,
+              practice: `Work through “${title}” and write down three concrete takeaways you can apply.`,
+              miniProject: `Use one idea from “${title}” in a small hands-on task.`,
+              progressCriteria: ['Can explain the main ideas from this resource in your own words.'],
+              estimatedTime: null,
+            }
+          }),
+        }
+
+  return {
+    evaluations: entries.map((entry) => entry.evaluation),
+    selectedIds: selected.map((entry) => entry.candidate.id),
+    summary:
+      selected.length > 0
+        ? `AI evaluation was unavailable, so ${selected.length} real search result${selected.length === 1 ? '' : 's'} were ranked with a heuristic fallback.`
+        : 'AI evaluation was unavailable and no safe candidates remained for the heuristic fallback.',
+    warnings: [HEURISTIC_WARNING],
+    roadmap,
+    heuristic: true,
+  }
 }
 
 export async function evaluateWithGemini(input: {
@@ -518,29 +694,30 @@ export async function evaluateWithGemini(input: {
   languageName: string
   deadline: number
 }): Promise<GeminiOutput> {
-  const model = input.model.trim().replace(/^models\//, '')
-  if (!/^[a-zA-Z0-9._-]{2,80}$/.test(model)) {
-    throw new AppError({
-      code: 'config',
-      status: 503,
-      message: 'The configured AI model name is invalid. The site owner needs to check the GEMINI_MODEL setting.',
-      service: 'gemini',
-      logDetail: 'Invalid GEMINI_MODEL format',
-    })
-  }
-
   const { system, user } = buildPrompt(input)
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+  const models = GEMINI_MODELS
 
   let lastStatus = 0
   let invalidOutputRetries = 0
-  for (let attempt = 0; attempt < MAX_GEMINI_ATTEMPTS; attempt += 1) {
+  let lastFailureWasBusy = false
+
+  for (let attempt = 0; attempt < models.length; attempt += 1) {
+    const failedModel = models[attempt] ?? models[0]
+    const nextModel: string | null = models[attempt + 1] ?? null
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(failedModel)}:generateContent`
+
     const attemptWindow = Math.min(
       GEMINI_ATTEMPT_TIMEOUT_MS,
       remainingMs(input.deadline) - LINK_CHECK_RESERVE_MS,
     )
 
     if (attemptWindow < MIN_ATTEMPT_WINDOW_MS) {
+      // Deadline guard: never start an attempt without enough time. If earlier
+      // models were merely busy, degrade to the real-candidate heuristic instead
+      // of showing a blank error screen.
+      if (attempt > 0 && lastFailureWasBusy) {
+        return buildHeuristicOutput(input)
+      }
       throw new AppError({
         code: 'timeout',
         status: 504,
@@ -586,12 +763,10 @@ export async function evaluateWithGemini(input: {
       )
     } catch (error) {
       const timedOut = errorName(error) === 'FetchTimeoutError'
-      const canRetry = attempt < MAX_GEMINI_ATTEMPTS - 1 && canStartAttempt(input.deadline)
+      lastFailureWasBusy = false
+      logModelFallback(failedModel, timedOut ? 'timeout' : 'network', nextModel)
 
-      if (canRetry) {
-        const delayMs = retryDelayMs(attempt)
-        logRetry(attempt, timedOut ? 'timeout' : 'network', delayMs)
-        await delay(delayMs)
+      if (nextModel && canStartAttempt(input.deadline)) {
         continue
       }
 
@@ -616,7 +791,14 @@ export async function evaluateWithGemini(input: {
     lastStatus = response.status
 
     if (!response.ok) {
-      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
+      // Credential, permission and malformed-request errors are permanent:
+      // switching models will not help, so stop immediately.
+      if (
+        response.status === 400 ||
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+      ) {
         throw new AppError({
           code: 'config',
           status: 503,
@@ -627,15 +809,19 @@ export async function evaluateWithGemini(input: {
         })
       }
 
-      // Transient overload, rate limiting and temporary server errors are worth
-      // one or two retries if the remaining budget can fit a useful attempt.
-      const retryable = response.status === 429 || response.status === 503 || response.status >= 500
-      if (retryable && attempt < MAX_GEMINI_ATTEMPTS - 1 && canStartAttempt(input.deadline)) {
+      // Overload and rate-limit responses switch immediately to the next model
+      // in the chain. Server-side 5xx errors follow the same path.
+      const busyStatus =
+        response.status === 503 || response.status === 429 || response.status >= 500
+      if (busyStatus) {
         void response.body?.cancel()
-        const delayMs = retryDelayMs(attempt)
-        logRetry(attempt, `status_${response.status}`, delayMs)
-        await delay(delayMs)
-        continue
+        lastFailureWasBusy = true
+        logModelFallback(failedModel, response.status, nextModel)
+
+        if (nextModel && canStartAttempt(input.deadline)) {
+          continue
+        }
+        return buildHeuristicOutput(input)
       }
 
       throw new AppError({
@@ -654,23 +840,26 @@ export async function evaluateWithGemini(input: {
     try {
       return parseGeminiResponse(body)
     } catch (error) {
-      // A malformed, empty or truncated answer is worth one more attempt while
-      // the budget allows. Prompt blocks and credential errors are not retried.
+      lastFailureWasBusy = false
+      // A malformed, empty or truncated answer can try the next model once
+      // while the budget allows. Prompt blocks are not retried.
       if (
         error instanceof GeminiOutputError &&
         error.retryable &&
         invalidOutputRetries < 1 &&
-        attempt < MAX_GEMINI_ATTEMPTS - 1 &&
+        attempt < models.length - 1 &&
         canStartAttempt(input.deadline)
       ) {
         invalidOutputRetries += 1
-        const delayMs = retryDelayMs(attempt)
-        logRetry(attempt, 'invalid_output', delayMs)
-        await delay(delayMs)
+        logModelFallback(failedModel, 'invalid_output', nextModel)
         continue
       }
       throw error
     }
+  }
+
+  if (lastFailureWasBusy) {
+    return buildHeuristicOutput(input)
   }
 
   throw new AppError({

@@ -360,7 +360,7 @@ function SectionHeading({
   description: string
 }): React.JSX.Element {
   return (
-    <div className="mb-4 flex items-start gap-3">
+    <div className="mb-3 flex items-start gap-3">
       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-brand/20 bg-brand-soft text-[10.5px] font-bold text-brand">
         {step}
       </span>
@@ -489,24 +489,43 @@ export function ResearchForm(): React.JSX.Element {
       aria-label="Find learning resources"
       className="text-left"
     >
-      <div className="flex flex-col gap-2 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="eyebrow">
             <SparkleMark />
             Resource discovery
           </p>
-          <h2 className="mt-2 text-[1.55rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.7rem]">
+          <h2 className="mt-1.5 text-[1.35rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.45rem]">
             Tell LearnScout what you want to learn
           </h2>
-          <p className="mt-2 max-w-xl text-[13.5px] leading-relaxed text-muted">
-            A few choices help LearnScout search for resources that actually fit your goal. It takes
-            under a minute.
+          <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-muted">
+            A few choices help LearnScout find real resources that fit your goal. Takes under a
+            minute.
           </p>
         </div>
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-[11.5px] font-medium text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-          No account needed
-        </span>
+        <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="btn-primary h-11 w-full px-5 text-[13.5px] sm:w-auto"
+          >
+            {isLoading ? (
+              <>
+                <LoaderCircle className="h-4 w-4 animate-spin-slow" aria-hidden="true" />
+                Researching…
+              </>
+            ) : (
+              <>
+                Find My Best Resources
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </button>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+            No account needed
+          </span>
+        </div>
       </div>
 
       {attempted && errorCount > 0 ? (
@@ -522,7 +541,7 @@ export function ResearchForm(): React.JSX.Element {
         </div>
       ) : null}
 
-      <div className="space-y-8 pt-6">
+      <div className="space-y-6 pt-5">
         <section aria-labelledby="topic-heading">
           <SectionHeading
             id="topic-heading"

@@ -36,7 +36,8 @@ export function roadmapToText(response: ResearchResponse): string {
 
     for (const stage of roadmap.stages) {
       lines.push(`Stage ${stage.order}: ${stage.name}`)
-      if (stage.objective) lines.push(`Objective: ${stage.objective}`)
+      if (stage.goal) lines.push(`Goal: ${stage.goal}`)
+      if (stage.whyItMatters) lines.push(`Why it matters: ${stage.whyItMatters}`)
       if (stage.estimatedTime) lines.push(`Estimated time: ${stage.estimatedTime}`)
       if (stage.concepts.length > 0) lines.push(`Concepts: ${stage.concepts.join(', ')}`)
 
@@ -44,13 +45,13 @@ export function roadmapToText(response: ResearchResponse): string {
         .map((id) => resources.find((resource) => resource.id === id))
         .filter((resource) => resource !== undefined)
       if (stageResources.length > 0) {
-        lines.push('Resources:')
+        lines.push('Best link:')
         for (const resource of stageResources) {
           lines.push(`- ${resource.title} — ${resource.url}`)
         }
       }
 
-      if (stage.practice) lines.push(`Practice: ${stage.practice}`)
+      if (stage.practice) lines.push(`Action / Practice: ${stage.practice}`)
       if (stage.miniProject) lines.push(`Mini project: ${stage.miniProject}`)
       if (stage.progressCriteria.length > 0) {
         lines.push('Move on when you can:')

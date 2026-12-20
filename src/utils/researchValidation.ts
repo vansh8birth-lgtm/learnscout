@@ -190,8 +190,10 @@ function isRoadmapStage(value: unknown): boolean {
     isString(value.id) &&
     isFiniteNumber(value.order) &&
     isString(value.name) &&
-    isString(value.objective) &&
+    isString(value.goal) &&
+    isString(value.whyItMatters) &&
     isStringArray(value.concepts) &&
+    isNullableString(value.bestLinkId) &&
     isStringArray(value.resourceIds) &&
     isString(value.practice) &&
     isString(value.miniProject) &&
@@ -223,6 +225,9 @@ function isResearchSummary(value: unknown): boolean {
     isString(value.generatedAt) &&
     isFiniteNumber(value.stageNumber) &&
     isEnum(value.freshnessMode, FRESHNESS_MODES) &&
+    (value.fallback === undefined ||
+      value.fallback === null ||
+      value.fallback === 'heuristic') &&
     isStringArray(value.notes)
   )
 }

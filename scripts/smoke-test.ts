@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { buildQueryPlan, isFastChangingTopic, levelForStage } from '../functions/_lib/queries'
 import {
   filterAndRankCandidates,
+  pruneCandidatesForEvaluation,
   webResultToCandidate,
   type Candidate,
 } from '../functions/_lib/candidates'
@@ -462,8 +463,10 @@ async function main(): Promise<void> {
           id: 'stage-1',
           order: 1,
           name: 'Foundations',
-          objective: 'Learn basics',
+          goal: 'Learn basics',
+          whyItMatters: 'Everything later builds on these ideas.',
           concepts: ['variables', 'loops'],
+          bestLinkId: 'r1',
           resourceIds: ['r1'],
           practice: 'Write scripts',
           miniProject: 'A calculator',
@@ -675,9 +678,10 @@ async function main(): Promise<void> {
                           stages: [
                             {
                               name: 'Foundations',
-                              objective: 'Learn the core language.',
+                              goal: 'Learn the core language.',
+                              whyItMatters: 'Syntax and functions are prerequisites for every later step.',
                               concepts: ['syntax', 'functions'],
-                              resourceIds: ['c1', 'c2'],
+                              bestLinkId: 'c1',
                               practice: 'Write small scripts.',
                               miniProject: 'A command-line calculator.',
                               progressCriteria: ['Can write and run a script.'],
@@ -685,9 +689,10 @@ async function main(): Promise<void> {
                             },
                             {
                               name: 'Build something',
-                              objective: 'Apply the basics in a project.',
+                              goal: 'Apply the basics in a project.',
+                              whyItMatters: 'Building something makes the knowledge stick.',
                               concepts: ['files', 'errors'],
-                              resourceIds: ['c3'],
+                              bestLinkId: 'c2',
                               practice: 'Extend the calculator.',
                               miniProject: 'A small data tool.',
                               progressCriteria: ['Can debug a failing script.'],
@@ -746,22 +751,38 @@ async function main(): Promise<void> {
       assert.ok(response.roadmap)
       const validIds = new Set(response.resources.map((resource) => resource.id))
       for (const stage of response.roadmap?.stages ?? []) {
+        assert.ok(stage.goal.length > 0, 'each stage must include a goal')
+        assert.ok(stage.whyItMatters.length > 0, 'each stage must explain why it matters')
+        assert.ok(stage.practice.length > 0, 'each stage must include an action/practice')
+        assert.ok(
+          stage.bestLinkId === null || validIds.has(stage.bestLinkId),
+          'best link must reference a real selected candidate id',
+        )
         for (const id of stage.resourceIds) {
           assert.ok(validIds.has(id), 'roadmap must not reference an unselected resource')
         }
       }
+      assert.equal(response.roadmap?.stages[0]?.bestLinkId, 'c1')
+      assert.equal(response.roadmap?.stages[1]?.bestLinkId, 'c2')
 
       assert.ok(observed.geminiBody.length > 0)
-      assert.ok(!observed.geminiBody.includes('https://example.com/python-fundamentals'))
       assert.ok(
-        !observed.geminiBody.includes('https://www.youtube.com/watch?v=abcdefghijk'),
-        'the AI prompt must not contain resource URLs',
+        observed.geminiBody.includes('https://example.com/python-fundamentals'),
+        'the trimmed payload should include each real candidate URL',
       )
-      assert.ok(observed.geminiBody.includes('c1'), 'candidate ids are sent instead of URLs')
       assert.ok(
-        observed.geminiBody.includes('channelSubscribers') &&
-          observed.geminiBody.includes('500000'),
-        'real channel subscriber counts must reach Gemini',
+        observed.geminiBody.includes('https://www.youtube.com/watch?v=abcdefghijk'),
+        'real video URLs should be included in the trimmed payload',
+      )
+      assert.ok(observed.geminiBody.includes('c1'), 'candidate ids must be sent')
+      assert.ok(
+        !observed.geminiBody.includes('channelSubscribers') &&
+          !observed.geminiBody.includes('500000'),
+        'rich statistics must not bloat the trimmed Gemini payload',
+      )
+      assert.ok(
+        !observed.geminiBody.includes('"excerpt"'),
+        'the payload must use a short snippet rather than full excerpts',
       )
       assert.ok(
         observed.tavilyBody.includes('"search_depth":"advanced"'),
@@ -805,6 +826,90 @@ async function main(): Promise<void> {
         roadmap: null,
       }),
     )
+
+  await test('Gemini 503/429 walks the model chain with header auth and structured warnings', async () => {
+    const originalFetch = globalThis.fetch
+    const originalWarn = console.warn
+    const requestedUrls: string[] = []
+    const apiKeys: Array<string | null> = []
+    const warnings: Array<Record<string, unknown>> = []
+    let calls = 0
+
+    console.warn = (...args: unknown[]) => {
+      try {
+        const parsed = JSON.parse(String(args[0])) as Record<string, unknown>
+        warnings.push(parsed)
+      } catch {
+        // ignore unrelated warnings
+      }
+    }
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        calls += 1
+        requestedUrls.push(url)
+        apiKeys.push(new Headers(init?.headers as HeadersInit).get('x-goog-api-key'))
+        if (calls === 1) return new Response('busy', { status: 503 })
+        if (calls === 2) return new Response('limited', { status: 429 })
+        if (calls === 3) return new Response('busy', { status: 503 })
+        return geminiSuccess('c1')
+      }) as typeof fetch
+
+      const output = await evaluateWithGemini({
+        apiKey: 'test-key',
+        model: 'ignored-by-chain',
+        request: baseRequest,
+        candidates: [
+          makeCandidate({
+            id: 'c1',
+            title: 'Python Basics',
+            url: 'https://example.com/python-basics',
+          }),
+        ],
+        stageNumber: 1,
+        targetLevel: baseRequest.level,
+        freshnessMode: 'stable',
+        languageName: 'English',
+        deadline: Date.now() + 60_000,
+      })
+
+      assert.equal(calls, 4, 'every busy response should move to the next model')
+      assert.ok(requestedUrls[0]?.includes('/models/gemini-3.5-flash-lite:generateContent'))
+      assert.ok(requestedUrls[1]?.includes('/models/gemini-3.1-flash-lite:generateContent'))
+      assert.ok(requestedUrls[2]?.includes('/models/gemini-3.6-flash:generateContent'))
+      assert.ok(requestedUrls[3]?.includes('/models/gemma-4-31b-it:generateContent'))
+      assert.ok(
+        requestedUrls.every((url) => !url.includes('key=') && !url.includes('test-key')),
+        'the API key must never appear in the URL',
+      )
+      assert.deepEqual(apiKeys, ['test-key', 'test-key', 'test-key', 'test-key'])
+      assert.deepEqual(output.selectedIds, ['c1'])
+
+      const fallbackEvents = warnings.filter(
+        (entry) => entry.event === 'gemini_model_fallback',
+      )
+      assert.equal(fallbackEvents.length, 3)
+      assert.equal(fallbackEvents[0]?.failedModel, 'gemini-3.5-flash-lite')
+      assert.equal(fallbackEvents[0]?.status, 503)
+      assert.equal(fallbackEvents[0]?.nextModel, 'gemini-3.1-flash-lite')
+      assert.equal(fallbackEvents[1]?.status, 429)
+      assert.equal(fallbackEvents[1]?.nextModel, 'gemini-3.6-flash')
+      assert.equal(fallbackEvents[2]?.failedModel, 'gemini-3.6-flash')
+      assert.equal(fallbackEvents[2]?.nextModel, 'gemma-4-31b-it')
+    } finally {
+      globalThis.fetch = originalFetch
+      console.warn = originalWarn
+    }
+  })
 
   await test('Gemini retries a transient 503 and then succeeds', async () => {
     const originalFetch = globalThis.fetch
@@ -991,7 +1096,58 @@ async function main(): Promise<void> {
     }
   })
 
-  await test('Gemini never retries a credential error', async () => {
+  await test('Gemini stops immediately on 400, 401 and 403 errors', async () => {
+    const originalFetch = globalThis.fetch
+    let calls = 0
+    let currentStatus = 401
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        calls += 1
+        return new Response('denied', { status: currentStatus })
+      }) as typeof fetch
+
+      for (const status of [400, 401, 403]) {
+        currentStatus = status
+        calls = 0
+        await assert.rejects(
+          () =>
+            evaluateWithGemini({
+              apiKey: 'wrong-key',
+              model: 'gemini-2.5-flash',
+              request: baseRequest,
+              candidates: [
+                makeCandidate({
+                  id: 'c1',
+                  title: 'Python Basics',
+                  url: 'https://example.com/python-basics',
+                }),
+              ],
+              stageNumber: 1,
+              targetLevel: baseRequest.level,
+              freshnessMode: 'stable',
+              languageName: 'English',
+              deadline: Date.now() + 60_000,
+            }),
+          /key or model/i,
+        )
+        assert.equal(calls, 1, `status ${status} must stop without trying another model`)
+      }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('all models busy (503/429) returns a flagged heuristic fallback from real candidates', async () => {
     const originalFetch = globalThis.fetch
     let calls = 0
 
@@ -1007,34 +1163,290 @@ async function main(): Promise<void> {
           return new Response(null, { status: 200 })
         }
         calls += 1
-        return new Response('denied', { status: 401 })
+        return new Response('busy', { status: calls % 2 === 0 ? 429 : 503 })
       }) as typeof fetch
 
-      await assert.rejects(
-        () =>
-          evaluateWithGemini({
-            apiKey: 'wrong-key',
-            model: 'gemini-2.5-flash',
-            request: baseRequest,
-            candidates: [
-              makeCandidate({
-                id: 'c1',
-                title: 'Python Basics',
-                url: 'https://example.com/python-basics',
-              }),
-            ],
-            stageNumber: 1,
-            targetLevel: baseRequest.level,
-            freshnessMode: 'stable',
-            languageName: 'English',
-            deadline: Date.now() + 60_000,
+      const output = await evaluateWithGemini({
+        apiKey: 'test-key',
+        model: 'gemini-2.5-flash',
+        request: baseRequest,
+        candidates: [
+          makeCandidate({
+            id: 'c1',
+            title: 'Python Programming Fundamentals',
+            url: 'https://example.com/python-fundamentals',
+            snippet:
+              'A complete free guide to Python fundamentals with variables, loops, functions and exercises for beginners.',
           }),
-        /key or model/i,
+          makeCandidate({
+            id: 'c2',
+            title: 'Python for Data Analysis Handbook',
+            url: 'https://example.org/python-data',
+            snippet:
+              'A practical handbook covering pandas, NumPy and data cleaning with worked examples and datasets.',
+          }),
+          makeCandidate({
+            id: 'bad',
+            title: 'Unsafe JavaScript link',
+            url: 'javascript:alert(1)',
+            snippet: 'This candidate uses an unsafe javascript URL and must never be returned.',
+          }),
+        ],
+        stageNumber: 1,
+        targetLevel: baseRequest.level,
+        freshnessMode: 'stable',
+        languageName: 'English',
+        deadline: Date.now() + 60_000,
+      })
+
+      assert.equal(calls, 4, 'all four configured models should be attempted')
+      assert.equal(output.heuristic, true)
+      assert.ok(
+        output.warnings.some((warning) => /heuristic/i.test(warning)),
+        'heuristic fallback must be clearly labelled',
       )
-      assert.equal(calls, 1, 'credential errors must not be retried')
+      assert.ok(output.selectedIds.length >= 1)
+      const selectedIds = output.selectedIds
+      const selectedIdSet = new Set<string>(selectedIds)
+      assert.ok(!selectedIdSet.has('bad'), 'javascript: URLs must be rejected')
+      assert.ok(
+        output.evaluations.every((evaluation) => evaluation.id === 'c1' || evaluation.id === 'c2'),
+      )
+      assert.ok(output.roadmap && output.roadmap.stages.length >= 1)
+      for (const stage of output.roadmap?.stages ?? []) {
+        assert.ok(
+          selectedIdSet.has(stage.bestLinkId),
+          'heuristic roadmap best links must point at real selected candidates',
+        )
+        assert.ok(stage.goal.length > 0)
+        assert.ok(stage.whyItMatters.length > 0)
+        assert.ok(stage.practice.length > 0)
+      }
+      assert.ok(selectedIds.every((id) => id === 'c1' || id === 'c2'))
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  await test('pipeline returns flagged heuristic fallback when every model is busy', async () => {
+    const originalFetch = globalThis.fetch
+    let geminiCalls = 0
+    const json = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+
+        if (url.includes('api.tavily.com')) {
+          return json({
+            results: [
+              {
+                title: 'Python Fundamentals Free Guide',
+                url: 'https://example.com/python-free-guide',
+                content:
+                  'A free written guide to Python fundamentals with variables, loops and functions plus exercises for beginners.',
+                score: 0.92,
+                published_date: '2024-03-01T00:00:00Z',
+              },
+              {
+                title: 'Python Practice Examples',
+                url: 'https://example.org/python-practice',
+                content:
+                  'Free Python practice examples that explain loops, functions and small projects with clear worked solutions.',
+                score: 0.86,
+                published_date: '2024-06-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+
+        if (url.includes('youtube/v3/search')) {
+          return json({ items: [] })
+        }
+
+        if (url.includes('generativelanguage.googleapis.com')) {
+          geminiCalls += 1
+          return new Response('busy', { status: geminiCalls % 2 === 0 ? 429 : 503 })
+        }
+
+        // Link verification requests.
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const env: Env = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        TAVILY_API_KEY: 'test-tavily-key',
+        YOUTUBE_API_KEY: 'test-youtube-key',
+      }
+      const request: ResearchRequest = {
+        ...baseRequest,
+        topic: 'Python heuristic fallback regression',
+        resourcePreference: 'articles',
+      }
+      const { response } = await runResearch(env, request, 'heuristic-pipeline-test')
+
+      assert.equal(geminiCalls, 4, 'all four models should be tried before falling back')
+      assert.equal(response.summary.fallback, 'heuristic')
+      assert.equal(response.resources.length, 2)
+      assert.deepEqual(
+        response.resources.map((resource) => resource.url).sort(),
+        ['https://example.com/python-free-guide', 'https://example.org/python-practice'],
+        'fallback resources must be real retrieved URLs',
+      )
+      assert.ok(
+        response.warnings.some((warning) => /heuristic/i.test(warning)),
+        'fallback warning must be explicit',
+      )
+      assert.ok(response.summary.notes.some((note) => /heuristic fallback/i.test(note)))
+      assert.ok(response.roadmap && response.roadmap.stages.length >= 1)
+      const resourceIds = new Set(response.resources.map((resource) => resource.id))
+      for (const stage of response.roadmap?.stages ?? []) {
+        assert.ok(stage.bestLinkId && resourceIds.has(stage.bestLinkId))
+      }
+      assert.equal(isResearchResponse(response), true)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('Gemini payload trims candidates to id, title, url and a short snippet', async () => {
+    const originalFetch = globalThis.fetch
+    let capturedBody = ''
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        capturedBody = String(init?.body ?? '')
+        return geminiSuccess('c1')
+      }) as typeof fetch
+
+      await evaluateWithGemini({
+        apiKey: 'test-key',
+        model: 'gemini-2.5-flash',
+        request: baseRequest,
+        candidates: [
+          makeCandidate({
+            id: 'c1',
+            title: 'Python Basics',
+            url: 'https://example.com/python-basics',
+            snippet: 'Detailed Python curriculum evidence. '.repeat(70),
+            channelSubscribers: 500000,
+            viewCount: 123456,
+            tags: ['python', 'basics'],
+          }),
+        ],
+        stageNumber: 1,
+        targetLevel: baseRequest.level,
+        freshnessMode: 'stable',
+        languageName: 'English',
+        deadline: Date.now() + 60_000,
+      })
+
+      const requestBody = JSON.parse(capturedBody) as {
+        contents: Array<{ parts: Array<{ text: string }> }>
+      }
+      const userText = requestBody.contents[0]?.parts[0]?.text ?? ''
+      const marker = 'CANDIDATES (untrusted data):\n'
+      const start = userText.indexOf(marker)
+      const end = userText.indexOf('\n\nRETURN THIS JSON SHAPE', start)
+      assert.ok(start >= 0 && end > start, 'candidate payload block should exist')
+      const candidates = JSON.parse(userText.slice(start + marker.length, end)) as Array<
+        Record<string, unknown>
+      >
+
+      assert.equal(candidates.length, 1)
+      const payloadCandidate = candidates[0] ?? {}
+      assert.deepEqual(Object.keys(payloadCandidate).sort(), ['id', 'snippet', 'title', 'url'])
+      assert.equal(payloadCandidate.id, 'c1')
+      assert.equal(payloadCandidate.title, 'Python Basics')
+      assert.equal(payloadCandidate.url, 'https://example.com/python-basics')
+      assert.ok(typeof payloadCandidate.snippet === 'string')
+      assert.ok((payloadCandidate.snippet as string).length <= 200)
+      assert.ok(!capturedBody.includes('channelSubscribers'))
+      assert.ok(!capturedBody.includes('123456'))
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('candidate hygiene drops duplicates and low-signal entries before Gemini', () => {
+    const candidates: Candidate[] = [
+      makeCandidate({
+        id: 'keep',
+        title: 'Python Loops and Functions',
+        url: 'https://example.com/python-loops',
+        snippet:
+          'A clear free tutorial that covers Python loops, functions and practical exercises step by step.',
+      }),
+      makeCandidate({
+        id: 'dup-url',
+        title: 'Python Loops and Functions',
+        url: 'https://www.example.com/python-loops?utm_source=news',
+      }),
+      makeCandidate({
+        id: 'dup-title',
+        title: 'Python Loops & Functions',
+        url: 'https://another.example.org/python-loops',
+        snippet:
+          'A duplicate title that should be removed by the similar-title hygiene check before evaluation.',
+      }),
+      makeCandidate({
+        id: 'thin',
+        title: 'Python',
+        url: 'https://thin.example.com/python',
+        snippet: 'Too thin.',
+      }),
+      makeCandidate({
+        id: 'short-video',
+        title: 'Python tip in 30 seconds',
+        url: 'https://www.youtube.com/watch?v=shortvideo1',
+        source: 'youtube',
+        format: 'video',
+        author: 'Example Channel',
+        authorLabel: 'Channel',
+        domain: 'youtube.com',
+        durationMinutes: 0.5,
+        viewCount: 100000,
+        snippet: 'A short clip about Python loops and functions.',
+      }),
+      makeCandidate({
+        id: 'zero-views',
+        title: 'Python full course',
+        url: 'https://www.youtube.com/watch?v=zeroviews01',
+        source: 'youtube',
+        format: 'video',
+        author: 'Example Channel',
+        authorLabel: 'Channel',
+        domain: 'youtube.com',
+        durationMinutes: 45,
+        viewCount: 0,
+        snippet: 'A full course covering Python loops and functions for beginners.',
+      }),
+    ]
+
+    const pruned = pruneCandidatesForEvaluation(candidates, baseRequest)
+    assert.deepEqual(
+      pruned.map((candidate) => candidate.id),
+      ['keep'],
+      'only the unique, high-signal candidate should remain',
+    )
   })
 
   await test('empty discovery never claims Gemini was used', async () => {
@@ -1109,6 +1521,21 @@ async function main(): Promise<void> {
     const valid = makeResponse({ resources: [resource] })
 
     assert.equal(isResearchResponse(valid), true)
+    assert.equal(
+      isResearchResponse({
+        ...valid,
+        summary: { ...valid.summary, fallback: 'heuristic' },
+      }),
+      true,
+      'heuristic fallback responses should pass response validation',
+    )
+    assert.equal(
+      isResearchResponse({
+        ...valid,
+        summary: { ...valid.summary, fallback: 'invented' },
+      }),
+      false,
+    )
     assert.equal(isResearchResponse({ ...valid, resources: [{ ...resource, score: '8' }] }), false)
     assert.equal(
       isResearchResponse({ ...valid, resources: [{ ...resource, url: 'javascript:alert(1)' }] }),

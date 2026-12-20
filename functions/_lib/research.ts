@@ -15,6 +15,7 @@ import { cacheGetJson, cachePutJson } from './cache'
 import {
   candidateCostNote,
   filterAndRankCandidates,
+  pruneCandidatesForEvaluation,
   webResultToCandidate,
   videoResultToCandidate,
   type Candidate,
@@ -41,7 +42,7 @@ import {
 } from './scoring'
 import { searchTavily } from './tavily'
 import { searchYouTubeQueries, type YouTubeDiscovery } from './youtube'
-import { isKnownFreeHost } from './url'
+import { isKnownFreeHost, isSafePublicUrl } from './url'
 import { remainingMs } from './utils'
 
 // Cloudflare returns a 524 once a request runs close to 100 seconds, so the
@@ -49,6 +50,9 @@ import { remainingMs } from './utils'
 const REQUEST_BUDGET_MS = 88_000
 const CACHE_TTL_SECONDS = 15 * 60
 const EMPTY_CACHE_TTL_SECONDS = 5 * 60
+// Heuristic fallback results are still real sources, but cache them briefly so
+// the next request can try the AI models again sooner.
+const HEURISTIC_CACHE_TTL_SECONDS = 2 * 60
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 // Evaluating more than this many candidates adds latency and makes a single
 // JSON response harder for Gemini to finish without truncation.
@@ -94,6 +98,7 @@ function baseSummary(
     generatedAt: new Date().toISOString(),
     stageNumber: request.mode === 'next-stage' ? (request.context?.stageNumber ?? 2) : 1,
     freshnessMode: plan.fastChanging ? 'fast-changing' : 'stable',
+    fallback: null,
     notes: [],
   }
 }
@@ -163,14 +168,20 @@ function selectResources(
     if (!evaluation) continue
     // Gemini remains the chooser. The server only verifies that its choices pass
     // independent evidence, level and score gates; it never substitutes a
-    // candidate the evaluator rejected.
-    if (!modelSelected.has(candidate.id)) continue
+    // candidate the evaluator rejected. In heuristic fallback mode the server
+    // itself produced the ranking while the AI service was busy.
+    if (!gemini.heuristic && !modelSelected.has(candidate.id)) continue
 
     if (!evaluation.languageMatch) continue
     if (evaluation.formatMatch === false) continue
 
     const cost = resolveCost(candidate, evaluation.cost)
-    if (!allowedByBudget(request, cost)) {
+    // In heuristic fallback mode, pricing is not evaluated by AI. An unknown
+    // price is shown as "Cost not confirmed" rather than silently hidden, so
+    // the fallback still returns real candidates for a free-only brief.
+    const unconfirmedFreeFallback =
+      gemini.heuristic && request.budget === 'free' && cost === 'unknown'
+    if (!allowedByBudget(request, cost) && !unconfirmedFreeFallback) {
       budgetRejected += 1
       rejected.push(
         `A candidate was excluded because it could not be confirmed as free for your free-only budget (${candidate.domain}).`,
@@ -181,8 +192,10 @@ function selectResources(
     if (request.resourcePreference === 'videos' && candidate.source !== 'youtube') continue
     if (request.resourcePreference === 'documentation' && candidate.format === 'video') continue
 
-    const fit = levelFitFor(targetLevel, evaluation.difficulty)
-    if (!isLevelCompatible(targetLevel, evaluation.difficulty)) {
+    const fit = gemini.heuristic
+      ? 'unknown'
+      : levelFitFor(targetLevel, evaluation.difficulty)
+    if (!gemini.heuristic && !isLevelCompatible(targetLevel, evaluation.difficulty)) {
       levelRejected += 1
       rejected.push(
         `"${candidate.title}" was assessed as ${evaluation.difficulty} difficulty rather than the target level (${targetLevel}).`,
@@ -312,7 +325,9 @@ function selectResources(
 }
 
 function mapResources(selections: RankedSelection[], linkResults: Map<string, LinkCheckResult>): Resource[] {
-  return selections.map((selection, index) => {
+  return selections
+    .filter((selection) => isSafePublicUrl(selection.candidate.url))
+    .map((selection, index) => {
     const { candidate, evaluation, cost, breakdown } = selection
     const link = linkResults.get(candidate.url)
     const linkStatus: LinkStatus = link?.status ?? 'not-checked'
@@ -385,18 +400,26 @@ function mapRoadmap(
     if (!name || usedStageNames.has(name.toLowerCase())) return
     usedStageNames.add(name.toLowerCase())
 
-    const resourceIds = Array.from(new Set(stage.resourceIds.filter((id) => validIds.has(id))))
+    // Best link must point at a real selected resource id. Invalid or invented
+    // ids are dropped rather than guessed.
+    const bestLinkId =
+      stage.bestLinkId && validIds.has(stage.bestLinkId.trim())
+        ? stage.bestLinkId.trim()
+        : null
+    const resourceIds = bestLinkId ? [bestLinkId] : []
     stages.push({
       id: `stage-${stages.length + 1}`,
       order: stages.length + 1,
       name,
-      objective: stage.objective,
-      concepts: stage.concepts,
+      goal: stage.goal.trim(),
+      whyItMatters: stage.whyItMatters.trim(),
+      concepts: stage.concepts.map((concept) => concept.trim()).filter(Boolean),
+      bestLinkId,
       resourceIds,
-      practice: stage.practice,
-      miniProject: stage.miniProject,
-      progressCriteria: stage.progressCriteria,
-      estimatedTime: stage.estimatedTime,
+      practice: stage.practice.trim(),
+      miniProject: stage.miniProject.trim(),
+      progressCriteria: stage.progressCriteria.map((item) => item.trim()).filter(Boolean),
+      estimatedTime: stage.estimatedTime?.trim() || null,
     })
   })
 
@@ -623,7 +646,7 @@ export async function runResearch(
   const model = readSecret(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
   const plan = buildQueryPlan(request)
 
-  const cacheKey = `research:v5:${JSON.stringify({
+  const cacheKey = `research:v6:${JSON.stringify({
     request,
     model,
   })}`
@@ -649,9 +672,35 @@ export async function runResearch(
   }
 
   const ranked = filterAndRankCandidates(discovery.candidates, { request })
-  // Keep the prompt and the expected JSON response compact. The list is already
-  // ranked, so the strongest candidates are the ones sent for evaluation.
-  const filtered = ranked.slice(0, MAX_AI_CANDIDATES)
+  // Final pre-AI hygiene: remove duplicates and low-signal entries, then keep
+  // the strongest candidates so the prompt and expected JSON stay compact.
+  const pruned = pruneCandidatesForEvaluation(ranked, request).slice(0, MAX_AI_CANDIDATES)
+  discovery.candidates = pruned
+
+  if (pruned.length === 0) {
+    const response = emptyResponse(
+      request,
+      plan,
+      discovery,
+      'Search found real pages and videos, but none matched your format, language or previous-stage exclusions closely enough. LearnScout did not lower its standards to fill the list.',
+      [
+        'Candidates were removed because they were duplicates, previously recommended, in an incompatible format, in a different language, too low-signal, or not plausibly relevant.',
+      ],
+      false,
+    )
+    await cachePutJson(cacheKey, response, EMPTY_CACHE_TTL_SECONDS)
+    return { response, cached: false }
+  }
+
+  // Check reachability before spending AI tokens, and reuse these results for
+  // the final cards. Clearly dead links (404/410/451) are dropped here.
+  const linkResults = await verifyResourceLinks(
+    pruned.map((candidate) => candidate.url),
+    deadline,
+  )
+  const filtered = pruned.filter(
+    (candidate) => linkResults.get(candidate.url)?.status !== 'unavailable',
+  )
   discovery.candidates = filtered
 
   if (filtered.length === 0) {
@@ -659,10 +708,8 @@ export async function runResearch(
       request,
       plan,
       discovery,
-      'Search found real pages and videos, but none matched your format, language or previous-stage exclusions closely enough. LearnScout did not lower its standards to fill the list.',
-      [
-        'Candidates were removed because they were duplicates, previously recommended, in an incompatible format, in a different language, or not plausibly relevant.',
-      ],
+      'Real search results were found, but every candidate link failed the automated reachability check. LearnScout did not replace them with invented links.',
+      ['All candidate links returned a dead-page status (404, 410 or 451) during the pre-check.'],
       false,
     )
     await cachePutJson(cacheKey, response, EMPTY_CACHE_TTL_SECONDS)
@@ -707,33 +754,36 @@ export async function runResearch(
       request,
       plan,
       discovery,
-      'Real candidates were found and evaluated, but none met every hard constraint of your brief. LearnScout returned no recommendation rather than a weak one.',
+      gemini.heuristic
+        ? 'AI evaluation was unavailable and the heuristic fallback could not find a candidate that met every hard constraint of your brief.'
+        : 'Real candidates were found and evaluated, but none met every hard constraint of your brief. LearnScout returned no recommendation rather than a weak one.',
       [
         ...gemini.warnings,
         ...rejected.slice(0, 3),
         'Hard constraints include language, format, budget and previous-stage exclusions.',
       ],
-      true,
+      !gemini.heuristic,
     )
     await cachePutJson(cacheKey, response, EMPTY_CACHE_TTL_SECONDS)
     return { response, cached: false }
   }
 
-  const linkResults = await verifyResourceLinks(
-    selections.map((selection) => selection.candidate.url),
-    deadline,
-  )
-
   const resources = mapResources(selections, linkResults)
   const roadmap = mapRoadmap(gemini.roadmap, selections)
 
-  const summary = baseSummary(request, plan, discovery, true)
+  const summary = baseSummary(request, plan, discovery, !gemini.heuristic)
   summary.selectedCount = resources.length
+  if (gemini.heuristic) summary.fallback = 'heuristic'
 
   const notes: string[] = [
     freshnessNote(plan.fastChanging),
     `${filtered.length} real candidate${filtered.length === 1 ? '' : 's'} were reviewed; ${resources.length} met every hard constraint.`,
   ]
+  if (gemini.heuristic) {
+    notes.push(
+      'Heuristic fallback: all configured AI models were busy, so scores are based on topic relevance and source signals only — not full AI evaluation.',
+    )
+  }
   if (gemini.summary) notes.push(gemini.summary)
   if (resources.length < request.resourceCount) {
     notes.push(
@@ -780,7 +830,11 @@ export async function runResearch(
     )
   }
 
-  await cachePutJson(cacheKey, response, CACHE_TTL_SECONDS)
+  await cachePutJson(
+    cacheKey,
+    response,
+    gemini.heuristic ? HEURISTIC_CACHE_TTL_SECONDS : CACHE_TTL_SECONDS,
+  )
 
   console.log(
     JSON.stringify({
@@ -792,6 +846,7 @@ export async function runResearch(
       stage: summary.stageNumber,
       fastChanging: plan.fastChanging,
       queries: summary.queriesUsed,
+      heuristicFallback: Boolean(gemini.heuristic),
     }),
   )
 

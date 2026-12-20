@@ -294,7 +294,7 @@ export default function Home(): React.JSX.Element {
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand to-violet"
+                        className="h-full rounded-full bg-brand"
                         style={{ width: `${(criterion.max / 10) * 100}%` }}
                       />
                     </div>
@@ -386,24 +386,23 @@ export default function Home(): React.JSX.Element {
       {/* CTA */}
       <section className="pb-4">
         <div className="container-page">
-          <div className="relative overflow-hidden rounded-[22px] border border-brand/20 bg-gradient-to-br from-brand to-[#6D28D9] px-6 py-10 text-white shadow-lift sm:px-10 sm:py-12">
-            <div className="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div className="relative overflow-hidden rounded-card border border-line bg-ink px-6 py-9 text-canvas shadow-lift sm:px-10 sm:py-11">
+            <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-xl">
-                <p className="text-[11px] font-semibold tracking-[0.18em] text-white/70 uppercase">
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-canvas/65 uppercase">
                   One brief. A real path.
                 </p>
                 <h2 className="mt-2 text-[1.6rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[1.9rem]">
                   Stop collecting tabs. Start learning in order.
                 </h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/75">
+                <p className="mt-2 text-[13px] leading-relaxed text-canvas/75">
                   Describe what you want to learn and get a researched, staged roadmap with real
                   resources.
                 </p>
               </div>
               <Link
                 to="/#discover"
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 text-[14px] font-semibold text-brand-strong shadow-lg transition hover:bg-white/90"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-canvas px-6 text-[14px] font-semibold text-ink transition hover:bg-canvas-2"
               >
                 Find my best resources
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

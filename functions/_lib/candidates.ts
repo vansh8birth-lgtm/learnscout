@@ -407,6 +407,44 @@ export function filterAndRankCandidates(
   return selected.map((candidate, index) => ({ ...candidate, id: `c${index + 1}` }))
 }
 
+/**
+ * Final pre-AI hygiene pass: re-check URL safety, remove duplicates and drop
+ * low-signal entries (thin snippets, tiny titles, unusable video metadata)
+ * before any prompt tokens are spent.
+ */
+export function pruneCandidatesForEvaluation(
+  candidates: Candidate[],
+  request: ResearchRequest,
+): Candidate[] {
+  const seenUrls = new Set<string>()
+  const kept: Candidate[] = []
+
+  for (const candidate of candidates) {
+    if (!isSafePublicUrl(candidate.url)) continue
+    if (!suitableForFormat(candidate, request.resourcePreference)) continue
+
+    const urlKey = normalizeUrlForComparison(candidate.url)
+    if (seenUrls.has(urlKey)) continue
+
+    const title = candidate.title.trim()
+    if (title.length < 4) continue
+
+    if (candidate.source === 'youtube') {
+      if (candidate.durationMinutes !== null && candidate.durationMinutes < 3) continue
+      if (candidate.viewCount !== null && candidate.viewCount <= 0) continue
+    } else if (candidate.snippet.trim().length < 60) {
+      continue
+    }
+
+    if (kept.some((existing) => titlesAreSimilar(existing.title, title))) continue
+
+    seenUrls.add(urlKey)
+    kept.push(candidate)
+  }
+
+  return kept
+}
+
 export function isFreeCandidate(candidate: Candidate, cost: string): boolean {
   if (candidate.source === 'youtube') return true
   if (cost === 'free') return true

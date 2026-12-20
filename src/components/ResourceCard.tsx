@@ -35,6 +35,7 @@ import { isScoreConsistent, scoreBand, scoreFromBreakdown } from '@/utils/scorin
 
 interface ResourceCardProps {
   resource: Resource
+  index?: number
 }
 
 const COST_STYLES: Record<Cost, string> = {
@@ -51,7 +52,7 @@ const LINK_STYLES: Record<LinkStatus, { className: string; icon: typeof CircleCh
   'not-checked': { className: 'border-line bg-surface-3 text-muted', icon: Minus },
 }
 
-export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element {
+export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.JSX.Element {
   const band = scoreBand(resource.score)
   const consistent = isScoreConsistent(resource.score, resource.breakdown)
   const recomputed = scoreFromBreakdown(resource.breakdown)
@@ -85,7 +86,8 @@ export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element
   return (
     <article
       id={`resource-${resource.id}`}
-      className="card scroll-mt-24 overflow-hidden transition hover:shadow-lift"
+      className="card animate-fade-up scroll-mt-24 overflow-hidden transition hover:shadow-lift"
+      style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
     >
       {showsThumbnail ? (
         <a
@@ -324,7 +326,7 @@ export function ResourceCard({ resource }: ResourceCardProps): React.JSX.Element
                     </div>
                     <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand to-violet"
+                        className="h-full rounded-full bg-brand"
                         style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
                       />
                     </div>

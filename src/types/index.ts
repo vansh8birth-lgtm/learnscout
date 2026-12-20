@@ -165,9 +165,16 @@ export interface RoadmapStage {
   id: string
   order: number
   name: string
-  objective: string
+  /** What the learner will learn in this step. */
+  goal: string
+  /** One concise line explaining why this step matters. */
+  whyItMatters: string
   concepts: string[]
+  /** Single best real selected resource id for this step, or null when invalid. */
+  bestLinkId: string | null
+  /** Always includes bestLinkId when present; kept for existing roadmap consumers. */
   resourceIds: string[]
+  /** Action / Practice: one concrete small thing to build or do. */
   practice: string
   miniProject: string
   progressCriteria: string[]
@@ -190,6 +197,8 @@ export interface ResearchSummary {
   generatedAt: string
   stageNumber: number
   freshnessMode: FreshnessMode
+  /** Set to "heuristic" when all AI models were busy and real candidates were ranked server-side. */
+  fallback?: 'heuristic' | null
   notes: string[]
 }
 

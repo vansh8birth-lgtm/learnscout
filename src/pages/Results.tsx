@@ -356,6 +356,11 @@ export default function Results(): React.JSX.Element {
                 ? 'Fast-changing topic'
                 : 'Stable subject'}
             </span>
+            {result.summary.fallback === 'heuristic' ? (
+              <span className="pill border-warning/30 bg-warning-soft text-warning">
+                Heuristic fallback
+              </span>
+            ) : null}
           </div>
 
           <h1 className="mt-3 text-[clamp(1.7rem,4vw,2.4rem)] leading-[1.1] font-semibold tracking-[-0.035em] text-ink">
@@ -377,6 +382,17 @@ export default function Results(): React.JSX.Element {
             <span className="pill">{pluralize(result.request.resourceCount, 'resource requested')}</span>
           </div>
         </header>
+
+        {result.summary.fallback === 'heuristic' ? (
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-[11.5px] leading-relaxed text-warning">
+            <Gauge className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p>
+              <strong>Heuristic fallback:</strong> every configured AI model was busy (503/429), so
+              these real search results were ranked by topic relevance and source signals instead of
+              full AI evaluation. Treat the ordering as a basic starting point.
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-6">
           <RequestSummary response={result} />
@@ -454,8 +470,8 @@ export default function Results(): React.JSX.Element {
               </div>
 
               <div className="mt-4 space-y-5">
-                {result.resources.map((resource) => (
-                  <ResourceCard key={resource.id} resource={resource} />
+                {result.resources.map((resource, index) => (
+                  <ResourceCard key={resource.id} resource={resource} index={index} />
                 ))}
               </div>
             </section>

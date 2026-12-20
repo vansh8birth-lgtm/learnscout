@@ -33,12 +33,8 @@ export function Roadmap({
   return (
     <section id="roadmap" className="scroll-mt-24">
       <div className="card overflow-hidden">
-        <div className="relative border-b border-line bg-gradient-to-br from-brand-soft/70 via-surface to-surface p-5 sm:p-7">
-          <div
-            className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-violet/10 blur-3xl"
-            aria-hidden="true"
-          />
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="border-b border-line bg-surface-2 p-5 sm:p-7">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
               <p className="eyebrow">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -50,7 +46,7 @@ export function Roadmap({
               <p className="mt-2 text-[13px] leading-relaxed text-muted">{roadmap.overview}</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <span className="pill border-brand/15 bg-brand-soft text-brand-ink">
+              <span className="pill border-brand/20 bg-brand-soft text-brand-ink">
                 <Layers className="h-3 w-3" aria-hidden="true" />
                 {roadmap.stages.length} stages
               </span>
@@ -72,15 +68,19 @@ export function Roadmap({
                 .filter((resource) => resource !== undefined)
 
               return (
-                <li key={stage.id} className="relative pl-10 sm:pl-12">
+                <li
+                  key={stage.id}
+                  className="animate-fade-up relative pl-10 sm:pl-12"
+                  style={{ animationDelay: `${Math.min(stageIndex, 5) * 60}ms` }}
+                >
                   {stageIndex < roadmap.stages.length - 1 ? (
                     <span
-                      className="absolute top-10 bottom-[-18px] left-[17px] w-px bg-gradient-to-b from-brand/35 to-line sm:left-[21px]"
+                      className="absolute top-10 bottom-[-18px] left-[17px] w-px bg-line-strong sm:left-[21px]"
                       aria-hidden="true"
                     />
                   ) : null}
 
-                  <span className="absolute top-0 left-0 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand to-violet text-[12px] font-bold text-white shadow-[0_8px_18px_-10px_rgba(79,70,229,0.9)] sm:h-11 sm:w-11 sm:text-[13px]">
+                  <span className="absolute top-0 left-0 flex h-9 w-9 items-center justify-center rounded-full bg-ink text-[12px] font-bold text-white tabular-nums sm:h-11 sm:w-11 sm:text-[13px] dark:bg-brand dark:text-white">
                     {stage.order}
                   </span>
 
@@ -95,7 +95,22 @@ export function Roadmap({
                       ) : null}
                     </div>
 
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{stage.objective}</p>
+                    <div className="mt-3 rounded-lg border border-line bg-surface-2/70 p-3">
+                      <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.12em] text-brand-ink uppercase">
+                        <Target className="h-3 w-3" aria-hidden="true" />
+                        Goal
+                      </p>
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">{stage.goal}</p>
+                      {stage.whyItMatters ? (
+                        <p className="mt-1.5 flex items-start gap-1.5 border-t border-line pt-1.5 text-[11.5px] leading-relaxed text-muted">
+                          <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-brand" aria-hidden="true" />
+                          <span>
+                            <span className="font-semibold text-ink-soft">Why it matters: </span>
+                            {stage.whyItMatters}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
 
                     {stage.concepts.length > 0 ? (
                       <div className="mt-3">
@@ -118,7 +133,7 @@ export function Roadmap({
                     {stageResources.length > 0 ? (
                       <div className="mt-3">
                         <p className="text-[10px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
-                          Recommended resources
+                          Best link for this step
                         </p>
                         <ul className="mt-1.5 space-y-1.5">
                           {stageResources.map((resource) => (
@@ -127,7 +142,7 @@ export function Roadmap({
                                 href={resource.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="group flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[11.5px] transition hover:border-brand/30 hover:bg-brand-soft/40"
+                                className="group flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[11.5px] transition hover:border-brand/40 hover:bg-brand-soft/40"
                               >
                                 <span className="flex h-5 min-w-5 items-center justify-center rounded bg-brand-soft px-1 text-[9.5px] font-bold text-brand-ink">
                                   {resource.score.toFixed(1)}
@@ -153,12 +168,12 @@ export function Roadmap({
                       <div className="rounded-lg border border-line bg-surface-2/70 p-3">
                         <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-brand-ink uppercase">
                           <FlaskConical className="h-3 w-3" aria-hidden="true" />
-                          Practice
+                          Action / Practice
                         </p>
                         <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{stage.practice}</p>
                       </div>
                       <div className="rounded-lg border border-line bg-surface-2/70 p-3">
-                        <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-violet uppercase">
+                        <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
                           <Hammer className="h-3 w-3" aria-hidden="true" />
                           Mini project
                         </p>

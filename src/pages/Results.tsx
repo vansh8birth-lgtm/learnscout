@@ -363,7 +363,7 @@ export default function Results(): React.JSX.Element {
             ) : null}
           </div>
 
-          <h1 className="mt-3 text-[clamp(1.7rem,4vw,2.4rem)] leading-[1.1] font-semibold tracking-[-0.035em] text-ink">
+          <h1 className="mt-3 text-[clamp(1.55rem,6.5vw,2.4rem)] leading-[1.1] font-semibold tracking-[-0.035em] break-words text-ink">
             Learning path for <span className="text-gradient">{topic}</span>
           </h1>
           <p className="mt-2 text-[12.5px] text-muted">

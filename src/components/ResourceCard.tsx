@@ -112,7 +112,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
       ) : null}
 
       <div className="p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-ink px-1.5 text-[11px] font-bold text-white tabular-nums">
@@ -127,7 +127,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
               </span>
             </div>
 
-            <h3 className="mt-3 text-[1.12rem] leading-snug font-semibold tracking-[-0.015em] text-ink">
+            <h3 className="mt-3 text-[1.05rem] leading-snug font-semibold tracking-[-0.015em] break-words text-ink sm:text-[1.12rem]">
               <a
                 href={resource.url}
                 target="_blank"
@@ -149,7 +149,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
             </p>
           </div>
 
-          <div className="flex flex-col items-center">
+          <div className="flex shrink-0 flex-col items-center">
             <ScoreRing score={resource.score} size={68} />
             <span className="mt-1 text-[10px] font-semibold" style={{ color: band.color }}>
               {band.label}

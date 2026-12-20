@@ -220,7 +220,7 @@ function RadioCards<T extends string>({
   options,
   onChange,
   error,
-  columnsClass = 'sm:grid-cols-2',
+  columnsClass = 'grid-cols-1 sm:grid-cols-2',
 }: RadioCardsProps<T>): React.JSX.Element {
   return (
     <fieldset
@@ -487,15 +487,15 @@ export function ResearchForm(): React.JSX.Element {
       onSubmit={handleSubmit}
       noValidate
       aria-label="Find learning resources"
-      className="text-left"
+      className="w-full max-w-full min-w-0 text-left"
     >
-      <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-start md:justify-between md:gap-6">
+        <div className="min-w-0">
           <p className="eyebrow">
             <SparkleMark />
             Resource discovery
           </p>
-          <h2 className="mt-1.5 text-[1.35rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.45rem]">
+          <h2 className="mt-1.5 text-[1.25rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.4rem] lg:text-[1.45rem]">
             Tell LearnScout what you want to learn
           </h2>
           <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-muted">
@@ -503,11 +503,11 @@ export function ResearchForm(): React.JSX.Element {
             minute.
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+        <div className="flex w-full shrink-0 flex-col items-stretch gap-1.5 md:w-auto md:items-end">
           <button
             type="submit"
             disabled={isLoading}
-            className="btn-primary h-11 w-full px-5 text-[13.5px] sm:w-auto"
+            className="btn-primary h-11 w-full px-5 text-[13.5px] md:w-auto"
           >
             {isLoading ? (
               <>
@@ -521,8 +521,8 @@ export function ResearchForm(): React.JSX.Element {
               </>
             )}
           </button>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted md:justify-end">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
             No account needed
           </span>
         </div>
@@ -541,7 +541,7 @@ export function ResearchForm(): React.JSX.Element {
         </div>
       ) : null}
 
-      <div className="space-y-6 pt-5">
+      <div className="min-w-0 space-y-6 pt-5">
         <section aria-labelledby="topic-heading">
           <SectionHeading
             id="topic-heading"
@@ -615,7 +615,7 @@ export function ResearchForm(): React.JSX.Element {
               options={LEVEL_OPTIONS}
               onChange={(value) => update('level', value)}
               error={errors.level}
-              columnsClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+              columnsClass="grid-cols-1 sm:grid-cols-2"
             />
           </div>
 
@@ -674,7 +674,7 @@ export function ResearchForm(): React.JSX.Element {
               className="scroll-mt-28"
             >
               <legend className="field-label">Preferred resource type</legend>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {FORMAT_OPTIONS.map((option) => {
                   const Icon = option.icon
                   const selected = values.resourcePreference === option.value
@@ -840,7 +840,7 @@ export function ResearchForm(): React.JSX.Element {
               }`}
             />
           </div>
-          <div className="mt-1.5 flex items-start justify-between gap-3">
+          <div className="mt-1.5 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
             <p className="field-help mt-0">
               Do not include passwords, phone numbers or other sensitive information.
             </p>
@@ -857,7 +857,7 @@ export function ResearchForm(): React.JSX.Element {
         </section>
       </div>
 
-      <div className="mt-8 rounded-2xl border border-line bg-surface-2/80 p-4 sm:p-5">
+      <div className="mt-8 rounded-xl border border-line bg-surface-2/80 p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
@@ -885,11 +885,11 @@ export function ResearchForm(): React.JSX.Element {
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2 lg:items-end">
+          <div className="flex w-full shrink-0 flex-col gap-2 lg:w-auto lg:items-end">
             <button
               type="submit"
               disabled={isLoading}
-              className="btn-primary h-12 w-full px-6 text-[14.5px] sm:w-auto"
+              className="btn-primary h-12 w-full px-6 text-[14.5px] lg:w-auto"
             >
               {isLoading ? (
                 <>
@@ -903,7 +903,7 @@ export function ResearchForm(): React.JSX.Element {
                 </>
               )}
             </button>
-            <p className="text-center text-[11px] text-muted-2 lg:text-right">
+            <p className="text-center text-[11px] leading-relaxed text-muted-2 lg:text-right">
               Real search results · Usually 10–30 seconds, up to 45 when busy · No sign-up
             </p>
           </div>

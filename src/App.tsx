@@ -41,7 +41,7 @@ function SkipLink(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen w-full max-w-full min-w-0 flex-col overflow-x-clip">
       <SkipLink />
       <ScrollManager />
       <Header />

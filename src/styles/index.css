@@ -103,12 +103,25 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 96px;
+    scroll-padding-top: 88px;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-canvas font-sans text-ink antialiased;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  #root {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   h1,
@@ -138,15 +151,15 @@
 
 @layer components {
   .container-page {
-    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-6xl min-w-0 px-4 sm:px-6 lg:px-8;
   }
 
   .card {
-    @apply rounded-card border border-line bg-surface shadow-card;
+    @apply max-w-full min-w-0 rounded-card border border-line bg-surface shadow-card;
   }
 
   .card-flat {
-    @apply rounded-card border border-line bg-surface;
+    @apply max-w-full min-w-0 rounded-card border border-line bg-surface;
   }
 
   .eyebrow {
@@ -157,27 +170,27 @@
   .btn-primary,
   .btn-secondary,
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 select-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition duration-200 select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
   }
 
   .btn-primary {
-    @apply bg-brand text-white hover:bg-brand-strong active:translate-y-px;
+    @apply bg-brand text-white hover:bg-brand-strong active:bg-brand-strong;
   }
 
   .btn-secondary {
-    @apply border border-line-strong bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/50;
+    @apply border border-line-strong bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/50 active:bg-brand-soft;
   }
 
   .btn-ghost {
-    @apply text-muted hover:bg-surface-3 hover:text-ink;
+    @apply text-muted hover:bg-surface-3 hover:text-ink active:bg-surface-3;
   }
 
   .btn-sm {
-    @apply rounded-lg px-3 py-2 text-[13px];
+    @apply min-h-10 rounded-lg px-3 py-2 text-[13px];
   }
 
   .input {
-    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink shadow-[inset_0_1px_2px_rgba(16,20,48,0.03)] transition placeholder:text-muted-2/80 hover:border-line-strong focus:border-brand/60 focus:ring-4 focus:ring-brand/10 focus:outline-none;
+    @apply w-full max-w-full min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition placeholder:text-muted-2/80 hover:border-line-strong focus:border-brand/60 focus:ring-4 focus:ring-brand/10 focus:outline-none;
   }
 
   .input-invalid {
@@ -197,7 +210,7 @@
   }
 
   .choice {
-    @apply relative flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3.5 transition duration-200 hover:border-line-strong hover:bg-surface-2;
+    @apply relative flex min-w-0 max-w-full cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3.5 transition duration-200 hover:border-line-strong hover:bg-surface-2;
   }
 
   .choice:has(input:checked) {
@@ -209,7 +222,7 @@
   }
 
   .seg {
-    @apply relative flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-[13px] font-semibold text-muted transition hover:border-line-strong hover:text-ink;
+    @apply relative flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 text-center text-[13px] leading-snug font-semibold text-muted transition duration-200 hover:border-line-strong hover:text-ink;
   }
 
   .seg:has(input:checked) {
@@ -221,11 +234,11 @@
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-medium text-muted transition hover:border-brand/40 hover:bg-brand-soft/60 hover:text-brand-ink;
+    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-medium text-muted transition duration-200 hover:border-brand/40 hover:bg-brand-soft/60 hover:text-brand-ink active:scale-[0.98];
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-muted;
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-muted;
   }
 
   .divider {

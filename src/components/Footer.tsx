@@ -1,6 +1,7 @@
 import { ArrowUpRight, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo } from '@/components/Logo'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { CONTACT_EMAIL } from '@/config'
 
 const PRODUCT_LINKS = [
@@ -103,7 +104,7 @@ export function Footer(): React.JSX.Element {
 
         <div className="mt-12 flex flex-col gap-4 border-t border-line pt-6 text-[11.5px] text-muted-2 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} LearnScout. Match scores are relative guides, not guarantees.</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Link to="/privacy" className="transition hover:text-ink">
               Privacy
             </Link>
@@ -116,6 +117,7 @@ export function Footer(): React.JSX.Element {
                 Contact &amp; feedback
               </Link>
             )}
+            <ThemeToggle />
           </div>
         </div>
       </div>

@@ -19,7 +19,7 @@ export function applyTheme(theme: Theme): void {
     /* Storage can be blocked; the visual theme still applies for this visit. */
   }
 
-  const themeColor = theme === 'dark' ? '#0a0c18' : '#f7f7fb'
+  const themeColor = '#111317'
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (meta) meta.content = themeColor
 }

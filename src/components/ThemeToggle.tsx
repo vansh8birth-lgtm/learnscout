@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { applyTheme, getInitialTheme, type Theme } from '@/services/theme'
 
-export function ThemeToggle(): React.JSX.Element {
+interface ThemeToggleProps {
+  variant?: 'default' | 'dark'
+  className?: string
+}
+
+export function ThemeToggle({
+  variant = 'default',
+  className = '',
+}: ThemeToggleProps): React.JSX.Element {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
 
   useEffect(() => {
@@ -15,7 +23,11 @@ export function ThemeToggle(): React.JSX.Element {
     <button
       type="button"
       onClick={() => setTheme(nextTheme)}
-      className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition duration-200 hover:border-line-strong hover:text-ink active:scale-[0.97]"
+      className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition duration-200 active:scale-[0.97] ${
+        variant === 'dark'
+          ? 'border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:bg-white/10 hover:text-white'
+          : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+      } ${className}`}
       aria-label={`Switch to ${nextTheme} mode`}
       title={`Switch to ${nextTheme} mode`}
     >

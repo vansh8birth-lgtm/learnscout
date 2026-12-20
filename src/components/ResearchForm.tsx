@@ -495,10 +495,10 @@ export function ResearchForm(): React.JSX.Element {
             <SparkleMark />
             Resource discovery
           </p>
-          <h2 className="mt-1.5 text-[1.25rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.4rem] lg:text-[1.45rem]">
+          <h2 className="mt-1.5 text-[1.2rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.4rem] lg:text-[1.45rem]">
             Tell LearnScout what you want to learn
           </h2>
-          <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-muted">
+          <p className="mt-1.5 hidden max-w-md text-[12.5px] leading-relaxed text-muted sm:block">
             A few choices help LearnScout find real resources that fit your goal. Takes under a
             minute.
           </p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bookmark, Menu, Sparkles, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -45,67 +45,61 @@ export function Header(): React.JSX.Element {
     return pathname === to
   }
 
+  const linkClass = (active: boolean): string =>
+    `inline-flex h-9 shrink-0 items-center rounded-full px-2.5 font-mono text-[10px] font-medium tracking-[0.1em] whitespace-nowrap uppercase transition duration-200 ${
+      active ? 'bg-white/10 text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'
+    }`
+
   return (
-    <header
-      className={`sticky top-0 z-50 border-b border-line/80 bg-canvas/90 backdrop-blur-xl transition-shadow duration-200 ${
-        scrolled ? 'shadow-[0_10px_30px_-24px_rgba(15,23,42,0.45)]' : ''
-      }`}
-    >
-      <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-[68px] sm:gap-4">
+    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+      <div
+        className={`mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 rounded-full border border-white/10 bg-[#16191f]/90 px-3 backdrop-blur-xl transition-shadow duration-200 sm:h-[60px] sm:px-4 ${
+          scrolled
+            ? 'shadow-[0_22px_48px_-26px_rgba(0,0,0,0.85)]'
+            : 'shadow-[0_16px_36px_-28px_rgba(0,0,0,0.75)]'
+        }`}
+      >
         <Link
           to="/"
-          className="inline-flex min-h-11 min-w-0 shrink-0 items-center rounded-xl focus-visible:outline-none"
+          className="inline-flex min-h-11 min-w-0 shrink-0 items-center rounded-full pr-1 pl-0.5 focus-visible:outline-none"
           aria-label="LearnScout home"
           onClick={() => setMobileOpen(false)}
         >
-          <Logo />
+          <Logo size={30} tone="light" />
         </Link>
 
-        <nav aria-label="Main navigation" className="hidden min-w-0 items-center gap-1 lg:flex">
+        <nav
+          aria-label="Main navigation"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex"
+        >
           {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-[13.5px] font-medium whitespace-nowrap transition duration-200 ${
-                isActive(item.to)
-                  ? 'bg-surface-3 text-ink'
-                  : 'text-muted hover:bg-surface-3/70 hover:text-ink'
-              }`}
-            >
+            <Link key={item.to} to={item.to} className={linkClass(isActive(item.to))}>
               {item.label}
             </Link>
           ))}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link
-            to="/saved"
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-muted transition duration-200 hover:border-line-strong hover:text-ink active:scale-[0.97]"
-            aria-label={saved.length > 0 ? `Saved results (${saved.length})` : 'Saved results'}
-            title="Saved results"
-          >
-            <Bookmark className="h-[18px] w-[18px]" aria-hidden="true" />
+          <Link to="/saved" className={linkClass(pathname === '/saved')}>
+            Saved
             {saved.length > 0 ? (
-              <span className="pointer-events-none absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+              <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0070f3] px-1 font-mono text-[9px] leading-none font-semibold text-white">
                 {saved.length}
               </span>
             ) : null}
           </Link>
+        </nav>
 
-          <ThemeToggle />
-
+        <div className="flex shrink-0 items-center justify-end">
           <Link
             to="/#discover"
-            className="btn-primary hidden h-11 px-4 text-[13px] md:inline-flex lg:px-4 xl:px-5"
+            className="hidden h-9 items-center justify-center gap-1.5 rounded-full bg-white px-4 font-mono text-[10px] font-semibold tracking-[0.1em] text-[#111317] uppercase transition duration-200 hover:bg-neutral-200 active:scale-[0.98] md:inline-flex"
             onClick={() => setMobileOpen(false)}
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Find resources
+            Start
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
 
           <button
             type="button"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition duration-200 hover:border-line-strong hover:text-ink active:scale-[0.97] lg:hidden"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition duration-200 hover:border-white/20 hover:bg-white/10 active:scale-[0.97] md:hidden"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
@@ -123,39 +117,52 @@ export function Header(): React.JSX.Element {
       {mobileOpen ? (
         <div
           id="mobile-navigation"
-          className="animate-fade-in max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-canvas/98 px-4 pt-3 pb-5 lg:hidden"
+          className="animate-fade-in mx-auto mt-2 max-h-[calc(100dvh-6rem)] w-full max-w-6xl overflow-y-auto rounded-2xl border border-white/10 bg-[#16191f]/95 p-3 shadow-2xl backdrop-blur-xl md:hidden"
         >
-          <nav aria-label="Mobile navigation" className="mx-auto flex max-w-6xl flex-col gap-1.5">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className={`flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[14px] font-medium transition duration-200 ${
-                  isActive(item.to) ? 'bg-surface-3 text-ink' : 'text-muted hover:bg-surface-3'
+                className={`flex min-h-11 items-center rounded-xl px-3 py-2.5 font-mono text-[11.5px] font-medium tracking-[0.08em] uppercase transition duration-200 ${
+                  isActive(item.to)
+                    ? 'bg-white/10 text-white'
+                    : 'text-white/65 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 {item.label}
               </Link>
             ))}
-            <Link
-              to="/saved"
-              onClick={() => setMobileOpen(false)}
-              className="flex min-h-11 items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-medium text-muted transition duration-200 hover:bg-surface-3"
-            >
-              <span className="flex items-center gap-2">
-                <Bookmark className="h-4 w-4" aria-hidden="true" />
-                Saved results
-              </span>
-              {saved.length > 0 ? <span className="pill">{saved.length}</span> : null}
-            </Link>
+            <div className="mt-1 flex items-center gap-2">
+              <Link
+                to="/saved"
+                onClick={() => setMobileOpen(false)}
+                className={`flex min-h-11 flex-1 items-center justify-between rounded-xl px-3 py-2.5 font-mono text-[11.5px] font-medium tracking-[0.08em] uppercase transition duration-200 ${
+                  pathname === '/saved'
+                    ? 'bg-white/10 text-white'
+                    : 'text-white/65 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                  Saved results
+                </span>
+                {saved.length > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0070f3] px-1.5 text-[10px] font-semibold text-white">
+                    {saved.length}
+                  </span>
+                ) : null}
+              </Link>
+              <ThemeToggle variant="dark" />
+            </div>
             <Link
               to="/#discover"
               onClick={() => setMobileOpen(false)}
-              className="btn-primary mt-2 min-h-12 w-full"
+              className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-5 font-mono text-[11px] font-semibold tracking-[0.1em] text-[#111317] uppercase transition hover:bg-neutral-200"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Find my resources
+              Start
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </nav>
         </div>

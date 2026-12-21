@@ -106,64 +106,81 @@ export function ErrorState({ error, onRetry, variant = 'full' }: ErrorStateProps
   }
 
   return (
-    <div className="container-page py-14 sm:py-20">
-      <div className="mx-auto max-w-lg">
-        <div className="card overflow-hidden" role="alert">
-          <div className="border-b border-line bg-danger-soft/60 px-6 py-6 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/20 bg-surface text-danger shadow-sm">
-              <ErrorIcon code={error.code} />
-            </span>
-            <h1 className="mt-4 text-[1.3rem] font-semibold tracking-[-0.01em] text-ink">{title}</h1>
-            <p className="mx-auto mt-2 max-w-sm text-[12.5px] leading-relaxed text-muted">
-              {error.message}
-            </p>
-          </div>
-
-          <div className="px-6 py-5">
-            {service ? (
-              <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-[11.5px] leading-relaxed text-muted">
-                Service involved: <span className="font-medium text-ink-soft">{service}</span>
-              </p>
-            ) : null}
-
-            {hint ? (
-              <p className={`text-[11.5px] leading-relaxed text-muted ${service ? 'mt-3' : ''}`}>
-                {hint}
-              </p>
-            ) : null}
-
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <button type="button" onClick={onRetry} className="btn-primary h-10 flex-1 px-4 text-[12.5px]">
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Try again
-              </button>
-              <Link to="/#discover" className="btn-secondary h-10 flex-1 px-4 text-[12.5px]">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Change preferences
-              </Link>
+    <div className="relative overflow-hidden py-14 sm:py-20">
+      <div
+        className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-75"
+        aria-hidden="true"
+      />
+      <div className="container-page relative">
+        <div className="mx-auto max-w-lg">
+          <div className="card overflow-hidden" role="alert">
+            <div className="relative overflow-hidden border-b border-line bg-danger-soft/60 px-6 py-7 text-center">
+              <div
+                className="pointer-events-none absolute inset-0 bg-dotgrid opacity-25 mask-fade-b"
+                aria-hidden="true"
+              />
+              <div className="relative">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/20 bg-surface text-danger shadow-card">
+                  <ErrorIcon code={error.code} />
+                </span>
+                <h1 className="mt-4 font-display text-[1.35rem] leading-tight font-extrabold tracking-[-0.025em] text-ink sm:text-[1.5rem]">
+                  {title}
+                </h1>
+                <p className="mx-auto mt-2 max-w-sm text-[12.5px] leading-relaxed text-muted">
+                  {error.message}
+                </p>
+              </div>
             </div>
 
-            <details className="mt-4 rounded-lg border border-line bg-surface-2/70 px-3 py-2">
-              <summary className="cursor-pointer list-none text-[10.5px] font-medium text-muted">
-                Technical details for troubleshooting
-              </summary>
-              <dl className="mt-2 space-y-1 text-[10.5px] text-muted-2">
-                <div className="flex justify-between gap-3">
-                  <dt>Error code</dt>
-                  <dd className="font-mono text-ink-soft">{error.code}</dd>
-                </div>
-                {error.requestId ? (
+            <div className="px-6 py-5">
+              {service ? (
+                <p className="rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-muted">
+                  Service involved: <span className="font-semibold text-ink-soft">{service}</span>
+                </p>
+              ) : null}
+
+              {hint ? (
+                <p className={`text-[11.5px] leading-relaxed text-muted ${service ? 'mt-3' : ''}`}>
+                  {hint}
+                </p>
+              ) : null}
+
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <button type="button" onClick={onRetry} className="btn-primary h-10 flex-1 px-4 text-[12.5px]">
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Try again
+                </button>
+                <Link to="/#discover" className="btn-secondary h-10 flex-1 px-4 text-[12.5px]">
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Change preferences
+                </Link>
+              </div>
+
+              <details className="accordion-card group mt-4 px-3.5 py-2.5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[10.5px] font-medium text-muted">
+                  Technical details for troubleshooting
+                  <span className="font-mono text-muted-2 transition duration-200 group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <dl className="accordion-body mt-2.5 space-y-1.5 border-t border-line pt-2.5 text-[10.5px] text-muted-2">
                   <div className="flex justify-between gap-3">
-                    <dt>Request reference</dt>
-                    <dd className="font-mono text-ink-soft">{error.requestId}</dd>
+                    <dt>Error code</dt>
+                    <dd className="font-mono text-ink-soft">{error.code}</dd>
                   </div>
-                ) : null}
-                <div className="flex justify-between gap-3">
-                  <dt>Safe to share?</dt>
-                  <dd>Yes — no keys or personal data are included.</dd>
-                </div>
-              </dl>
-            </details>
+                  {error.requestId ? (
+                    <div className="flex justify-between gap-3">
+                      <dt>Request reference</dt>
+                      <dd className="font-mono text-ink-soft">{error.requestId}</dd>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between gap-3">
+                    <dt>Safe to share?</dt>
+                    <dd>Yes — no keys or personal data are included.</dd>
+                  </div>
+                </dl>
+              </details>
+            </div>
           </div>
         </div>
       </div>

@@ -21,23 +21,39 @@ export function Logo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect width="40" height="40" rx="10" fill="#0070f3" />
-        <circle cx="20" cy="20" r="11.25" stroke="white" strokeOpacity="0.3" strokeWidth="1.2" />
+        <defs>
+          <linearGradient id="ls-mark-gradient" x1="4" y1="2" x2="36" y2="38" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#2563EB" />
+            <stop offset="0.58" stopColor="#1D4ED8" />
+            <stop offset="1" stopColor="#1E1B4B" />
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="12" fill="url(#ls-mark-gradient)" />
         <path
-          d="M27.6 12.4L22.15 22.15L12.4 27.6L17.85 17.85L27.6 12.4Z"
-          fill="white"
-          fillOpacity="0.96"
+          d="M11 27.5C15.5 27.5 15.2 14 20.4 14C24.6 14 24.4 26 29.5 26"
+          stroke="white"
+          strokeOpacity="0.42"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeDasharray="2.2 3.2"
         />
-        <circle cx="20" cy="20" r="1.9" fill="#0070f3" />
+        <circle cx="11" cy="27.5" r="2.1" fill="#5EEAD4" />
+        <circle cx="20.4" cy="14" r="2.4" fill="white" />
+        <circle cx="29.5" cy="26" r="2.1" fill="#93C5FD" />
+        <path
+          d="M20.4 7.5L22.9 14.9L30.5 17.5L22.9 20.1L20.4 27.5L17.9 20.1L10.3 17.5L17.9 14.9L20.4 7.5Z"
+          fill="white"
+          fillOpacity="0.16"
+        />
       </svg>
       {showWordmark ? (
         <span
-          className={`font-display text-[19px] leading-none font-bold tracking-[-0.03em] ${
+          className={`font-display text-[19px] leading-none font-extrabold tracking-[-0.035em] ${
             tone === 'light' ? 'text-white' : 'text-ink'
           }`}
         >
           Learn
-          <span className={tone === 'light' ? 'text-[#6fb6ff]' : 'text-brand'}>Scout</span>
+          <span className={tone === 'light' ? 'text-[#93C5FD]' : 'text-brand'}>Scout</span>
         </span>
       ) : null}
     </span>

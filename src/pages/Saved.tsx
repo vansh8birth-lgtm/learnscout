@@ -64,24 +64,30 @@ export default function Saved(): React.JSX.Element {
 
       <section className="container-page py-10 sm:py-14">
         {saved.length === 0 ? (
-          <div className="mx-auto max-w-lg text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface text-brand shadow-card">
-              <FolderOpen className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <h2 className="mt-5 text-[1.35rem] font-semibold tracking-[-0.02em] text-ink">
-              Nothing saved yet
-            </h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              After a research request, use <strong>Save results</strong> on the results page. The
-              result will appear here — even after you close the tab.
-            </p>
-            <Link to="/#discover" className="btn-primary mt-6 h-11 px-5 text-[13px]">
-              Start a research request
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <p className="mt-4 text-[10.5px] leading-relaxed text-muted-2">
-              Clearing your browser data, or using private browsing, will remove saved results.
-            </p>
+          <div className="relative mx-auto max-w-lg overflow-hidden rounded-card border border-line bg-surface p-8 text-center shadow-card">
+            <div
+              className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-70"
+              aria-hidden="true"
+            />
+            <div className="relative">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-brand-soft to-violet-soft text-brand-ink shadow-card">
+                <FolderOpen className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <h2 className="mt-5 font-display text-[1.4rem] font-extrabold tracking-[-0.025em] text-ink">
+                Nothing saved yet
+              </h2>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                After a research request, use <strong>Save results</strong> on the results page. The
+                result will appear here — even after you close the tab.
+              </p>
+              <Link to="/#discover" className="btn-primary mt-6 h-11 px-5 text-[13px]">
+                Start a research request
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <p className="mt-4 text-[10.5px] leading-relaxed text-muted-2">
+                Clearing your browser data, or using private browsing, will remove saved results.
+              </p>
+            </div>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -89,16 +95,16 @@ export default function Saved(): React.JSX.Element {
               const { response } = item
               const topResources = response.resources.slice(0, 3)
               return (
-                <article key={item.id} className="card flex flex-col p-5">
+                <article key={item.id} className="card lift-card flex flex-col p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap gap-1.5">
-                        <span className="pill border-brand/15 bg-brand-soft text-brand-ink">
+                        <span className="pill border-brand/20 bg-brand-soft text-brand-ink">
                           Stage {response.summary.stageNumber}
                         </span>
                         <span className="pill">{LEVEL_LABELS[response.request.level]}</span>
                       </div>
-                      <h2 className="mt-2.5 text-[1.05rem] leading-snug font-semibold text-ink">
+                      <h2 className="mt-2.5 font-display text-[1.1rem] leading-snug font-bold tracking-[-0.015em] text-ink">
                         {response.request.topic}
                       </h2>
                       <p className="mt-1 text-[11px] text-muted">
@@ -106,16 +112,16 @@ export default function Saved(): React.JSX.Element {
                         {formatDate(item.savedAt) ?? 'recently'}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-lg border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold text-muted">
+                    <span className="shrink-0 rounded-lg border border-line bg-surface-2 px-2 py-1 font-mono text-[9.5px] font-semibold text-muted">
                       {pluralize(response.resources.length, 'resource')}
                     </span>
                   </div>
 
                   {topResources.length > 0 ? (
-                    <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+                    <ul className="mt-3 space-y-2 border-t border-line pt-3">
                       {topResources.map((resource) => (
                         <li key={resource.id} className="flex items-center gap-2 text-[11.5px]">
-                          <span className="flex h-5 min-w-5 items-center justify-center rounded bg-brand-soft px-1 text-[9.5px] font-bold text-brand-ink">
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-brand-soft px-1 font-mono text-[9.5px] font-bold text-brand-ink tabular-nums">
                             {resource.score.toFixed(1)}
                           </span>
                           <span className="min-w-0 flex-1 truncate text-ink-soft">{resource.title}</span>
@@ -128,7 +134,7 @@ export default function Saved(): React.JSX.Element {
                     </p>
                   )}
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
                     <button
                       type="button"
                       onClick={() => openSaved(item.id)}

@@ -86,19 +86,17 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
   return (
     <article
       id={`resource-${resource.id}`}
-      className="card resource-card animate-fade-up scroll-mt-24 overflow-hidden transition duration-200 hover:border-brand/35 hover:shadow-lift"
+      className="card lift-card animate-fade-up scroll-mt-24 overflow-hidden"
       style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
     >
-      <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2">
-        <span className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="h-2 w-2 rounded-full bg-[#ff5f57]" />
-          <span className="h-2 w-2 rounded-full bg-[#febc2e]" />
-          <span className="h-2 w-2 rounded-full bg-[#28c840]" />
+      <div className="flex items-center gap-2 border-b border-line bg-surface-2/80 px-4 py-2.5 sm:px-5">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-ink">
+          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
-        <span className="ml-1.5 min-w-0 flex-1 truncate rounded border border-line bg-surface px-2 py-0.5 font-mono text-[9.5px] tracking-[0.02em] text-muted">
+        <span className="min-w-0 flex-1 truncate font-mono text-[9.5px] tracking-[0.02em] text-muted">
           {resource.domain}
         </span>
-        <span className="shrink-0 font-mono text-[9px] font-medium tracking-[0.08em] text-muted-2 uppercase">
+        <span className="shrink-0 rounded-full border border-line bg-surface px-2 py-0.5 font-mono text-[8.5px] font-medium tracking-[0.08em] text-muted-2 uppercase">
           {resource.source === 'youtube' ? 'YouTube' : 'Tavily'}
         </span>
       </div>
@@ -129,10 +127,10 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
         <div className="flex items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-ink px-1.5 font-mono text-[10px] font-semibold text-canvas tabular-nums">
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-lg bg-ink px-1.5 font-mono text-[10px] font-semibold text-canvas tabular-nums">
                 #{resource.rank}
               </span>
-              <span className="pill border-brand/15 bg-brand-soft/60 text-brand-ink">
+              <span className="pill border-brand/15 bg-brand-soft/70 text-brand-ink">
                 {FORMAT_DISPLAY[resource.format]}
               </span>
               <span className={`pill ${COST_STYLES[resource.cost]}`}>
@@ -146,7 +144,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
                 href={resource.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="decoration-brand/30 underline-offset-4 hover:text-brand-ink hover:underline"
+                className="decoration-brand/30 underline-offset-4 transition hover:text-brand-ink hover:underline"
               >
                 {resource.title}
               </a>
@@ -247,7 +245,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">{resource.teaches}</p>
           </div>
 
-          <div className="rounded-lg border border-brand/15 bg-brand-soft/50 p-4">
+          <div className="rounded-2xl border border-brand/15 bg-linear-to-br from-brand-soft/75 via-surface to-violet-soft/50 p-4">
             <h4 className="flex items-center gap-1.5 font-mono text-[9.5px] font-medium tracking-[0.12em] text-brand-ink uppercase">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Why it was selected
@@ -314,7 +312,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
           ) : null}
         </div>
 
-        <details className="group mt-5 rounded-lg border border-line bg-surface-2/70">
+        <details className="accordion-card group mt-5">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-mono text-[10px] font-medium text-ink">
             <span className="flex items-center gap-1.5">
               <Gauge className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
@@ -325,7 +323,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
               aria-hidden="true"
             />
           </summary>
-          <div className="border-t border-line px-4 py-3">
+          <div className="accordion-body border-t border-line px-4 py-3">
             <ul className="space-y-2.5">
               {SCORING_CRITERIA.map((criterion) => {
                 const value = resource.breakdown[criterion.key]
@@ -338,9 +336,9 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
                         {value.toFixed(1)}/{criterion.max}
                       </span>
                     </div>
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
                       <div
-                        className="h-full rounded-full bg-brand"
+                        className="h-full rounded-full bg-linear-to-r from-brand to-violet"
                         style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
                       />
                     </div>
@@ -371,7 +369,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
         </details>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-line bg-surface-2/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-3 border-t border-line bg-surface-2/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="min-w-0">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-medium uppercase ${linkStyle.className}`}

@@ -28,30 +28,32 @@ export function Footer(): React.JSX.Element {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="mt-24 border-t border-line bg-surface/60">
+    <footer className="mt-24 border-t border-line/80 bg-surface/65">
       <div className="container-page py-14">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.1fr]">
           <div>
-            <Link to="/" aria-label="LearnScout home" className="inline-block rounded-lg">
+            <Link to="/" aria-label="LearnScout home" className="inline-block rounded-xl">
               <Logo />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               Real resources, evaluated against your goals, with a roadmap you can actually follow.
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11.5px] font-medium text-muted">
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11.5px] font-medium text-muted shadow-[0_8px_20px_-20px_rgba(30,27,75,0.4)]">
               <ShieldCheck className="h-3.5 w-3.5 text-success" aria-hidden="true" />
               No account or personal details required
             </p>
           </div>
 
           <div>
-            <h2 className="text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">Product</h2>
+            <h2 className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-2 uppercase">
+              Product
+            </h2>
             <ul className="mt-4 space-y-2.5">
               {PRODUCT_LINKS.map((item) => (
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="text-[13.5px] text-muted transition hover:text-ink"
+                    className="text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                   </Link>
@@ -61,13 +63,15 @@ export function Footer(): React.JSX.Element {
           </div>
 
           <div>
-            <h2 className="text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">Learn</h2>
+            <h2 className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-2 uppercase">
+              Learn
+            </h2>
             <ul className="mt-4 space-y-2.5">
               {LEARN_LINKS.map((item) => (
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="text-[13.5px] text-muted transition hover:text-ink"
+                    className="text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                   </Link>
@@ -77,7 +81,7 @@ export function Footer(): React.JSX.Element {
           </div>
 
           <div>
-            <h2 className="text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
+            <h2 className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-2 uppercase">
               Research sources
             </h2>
             <ul className="mt-4 space-y-2.5">
@@ -87,7 +91,7 @@ export function Footer(): React.JSX.Element {
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13.5px] text-muted transition hover:text-ink"
+                    className="inline-flex items-center gap-1 text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                     <ArrowUpRight className="h-3 w-3" aria-hidden="true" />

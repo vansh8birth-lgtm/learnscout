@@ -104,55 +104,55 @@ export default function FAQ(): React.JSX.Element {
 
       <div className="container-page py-12 sm:py-16">
         <div className="mx-auto max-w-4xl">
-          <div className="card mb-8 p-5 sm:p-6">
+          <div className="card mb-8 overflow-hidden p-5 sm:p-6">
             <p className="eyebrow">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Score weights at a glance
             </p>
+            <span className="brand-rule mt-3" aria-hidden="true" />
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {SCORING_CRITERIA.map((criterion) => (
                 <li
                   key={criterion.key}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2/60 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2/70 px-3 py-2.5"
                 >
                   <span className="text-[11.5px] text-muted">{criterion.label}</span>
-                  <span className="shrink-0 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-brand">
+                  <span className="shrink-0 rounded-lg border border-brand/15 bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] font-semibold text-brand-ink tabular-nums">
                     {criterion.max} pt{criterion.max === 1 ? '' : 's'}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[10.5px] leading-relaxed text-muted-2">
+            <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-2">
               Total available: 10 points. Scores are rounded to one decimal place.
             </p>
           </div>
 
           <div className="space-y-2.5">
             {FAQS.map((item) => (
-              <details key={item.question} className="group card-flat overflow-hidden">
+              <details key={item.question} className="accordion-card group">
                 <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4">
-                  <span className="flex items-start gap-2.5">
-                    <CircleHelp
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand/70"
-                      aria-hidden="true"
-                    />
+                  <span className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-ink">
+                      <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                     <span className="text-[13px] leading-snug font-semibold text-ink">
                       {item.question}
                     </span>
                   </span>
                   <ChevronDown
-                    className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-open:rotate-180"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-open:rotate-180 group-open:text-brand"
                     aria-hidden="true"
                   />
                 </summary>
-                <div className="border-t border-line px-5 py-4 pl-[3.1rem]">
+                <div className="accordion-body border-t border-line px-5 py-4 pl-[3.5rem]">
                   <p className="text-[12.5px] leading-relaxed text-muted">{item.answer}</p>
                 </div>
               </details>
             ))}
           </div>
 
-          <div className="mt-8 rounded-[20px] border border-line bg-surface-2/70 p-5 text-center sm:p-6">
+          <div className="mt-8 rounded-[22px] border border-line bg-linear-to-br from-brand-soft/55 via-surface to-violet-soft/50 p-5 text-center shadow-card sm:p-6">
             <h2 className="text-[1.15rem] font-semibold text-ink">Still have a question?</h2>
             <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-muted">
               Feedback about accuracy, broken links or unclear behaviour helps improve the research

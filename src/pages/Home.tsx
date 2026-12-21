@@ -5,6 +5,7 @@ import {
   Bot,
   BrainCircuit,
   Check,
+  ChevronDown,
   Clock,
   Code2,
   Gauge,
@@ -177,53 +178,57 @@ export default function Home(): React.JSX.Element {
     <>
       <Hero />
 
-      {/* How it works — white editorial comparison section */}
+      {/* How it works */}
       <section
         id="how"
-        className="scroll-mt-24 border-b border-neutral-200 bg-white text-neutral-900"
+        className="relative scroll-mt-24 overflow-hidden border-b border-line/80 bg-canvas-2 py-16 sm:py-24"
       >
-        <div className="container-page py-16 sm:py-20">
-          <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-10">
-            <div>
-              <p className="font-mono text-[10.5px] font-medium tracking-[0.16em] text-[#0070f3] uppercase">
-                // 02 HOW IT WORKS
-              </p>
-              <h2 className="mt-3 max-w-3xl font-display text-[clamp(1.9rem,4.6vw,3.25rem)] leading-[1.02] font-bold tracking-[-0.04em] text-neutral-950 uppercase">
-                Real sources. Honest scores. A path in order.
-              </h2>
-            </div>
-            <p className="max-w-sm text-[13px] leading-relaxed text-neutral-500">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-dotgrid opacity-30 mask-fade-b"
+          aria-hidden="true"
+        />
+        <div className="container-page relative">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="eyebrow justify-center">
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+              How it works
+            </p>
+            <h2 className="mt-3 font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-[1.06] font-extrabold tracking-[-0.04em] text-ink">
+              Real sources. Honest scores. A path in order.
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-muted">
               No invented links and no black-box rankings. LearnScout finds real candidates, scores
               them against six visible criteria, then lays out what to learn next.
             </p>
           </div>
 
-          <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 lg:grid-cols-[1.08fr_0.92fr]">
-            <div className="min-w-0 bg-white p-4 sm:p-6">
+          <div className="mt-10 grid gap-5 lg:grid-cols-[1.08fr_0.92fr]">
+            <div className="card min-w-0 p-4 sm:p-6">
               <SampleResultPreview />
             </div>
 
-            <div className="flex min-w-0 flex-col bg-white p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-                <p className="font-mono text-[10.5px] font-medium tracking-[0.16em] text-[#0070f3] uppercase">
-                  // why learnscout
+            <div className="card flex min-w-0 flex-col p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <p className="eyebrow">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Why LearnScout
                 </p>
-                <span className="font-mono text-[9px] tracking-[0.08em] text-neutral-400 uppercase">
+                <span className="font-mono text-[9px] tracking-[0.08em] text-muted-2 uppercase">
                   vs generic search
                 </span>
               </div>
 
-              <h3 className="mt-4 font-display text-[1.25rem] leading-tight font-bold tracking-[-0.02em] text-neutral-950 uppercase">
+              <h3 className="mt-4 font-display text-[1.25rem] leading-tight font-extrabold tracking-[-0.025em] text-ink">
                 Why LearnScout vs Generic Search
               </h3>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-500">
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
                 A research pipeline compared with dumping keywords into a search box.
               </p>
 
-              <div className="mt-5 overflow-hidden rounded-lg border border-neutral-200">
-                <div className="grid grid-cols-2 border-b border-neutral-200 bg-neutral-50 font-mono text-[9px] font-medium tracking-[0.12em] uppercase">
-                  <span className="px-3 py-2 text-[#0070f3]">LearnScout</span>
-                  <span className="border-l border-neutral-200 px-3 py-2 text-neutral-500">
+              <div className="mt-5 overflow-hidden rounded-2xl border border-line">
+                <div className="grid grid-cols-2 border-b border-line bg-surface-2 font-mono text-[9px] font-medium tracking-[0.12em] uppercase">
+                  <span className="px-3 py-2.5 text-brand-ink">LearnScout</span>
+                  <span className="border-l border-line px-3 py-2.5 text-muted-2">
                     Generic search
                   </span>
                 </div>
@@ -231,78 +236,95 @@ export default function Home(): React.JSX.Element {
                   {COMPARISON_ROWS.map((row) => (
                     <li
                       key={row.learnscout}
-                      className="grid grid-cols-2 border-b border-neutral-200 last:border-b-0"
+                      className="grid grid-cols-2 border-b border-line last:border-b-0"
                     >
                       <div className="flex min-w-0 items-start gap-2 px-3 py-3">
                         <Check
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0070f3]"
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand"
                           strokeWidth={2.6}
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="text-[11.5px] leading-snug font-semibold text-neutral-900">
+                          <p className="text-[11.5px] leading-snug font-semibold text-ink">
                             {row.learnscout}
                           </p>
-                          <p className="mt-1 font-mono text-[8.5px] leading-relaxed tracking-[0.04em] text-neutral-400 uppercase">
+                          <p className="mt-1 font-mono text-[8.5px] leading-relaxed tracking-[0.03em] text-muted-2 uppercase">
                             {row.note}
                           </p>
                         </div>
                       </div>
-                      <div className="flex min-w-0 items-start gap-2 border-l border-neutral-200 bg-neutral-50/60 px-3 py-3">
+                      <div className="flex min-w-0 items-start gap-2 border-l border-line bg-surface-2/60 px-3 py-3">
                         <X
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-300"
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-2/50"
                           strokeWidth={2.2}
                           aria-hidden="true"
                         />
-                        <p className="text-[11.5px] leading-snug text-neutral-500">{row.generic}</p>
+                        <p className="text-[11.5px] leading-snug text-muted">{row.generic}</p>
                       </div>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <p className="mt-auto pt-5 font-mono text-[9px] leading-relaxed tracking-[0.05em] text-neutral-400 uppercase">
+              <p className="mt-auto pt-5 font-mono text-[9px] leading-relaxed tracking-[0.05em] text-muted-2 uppercase">
                 Every criterion is published. Every score opens its breakdown.
               </p>
             </div>
           </div>
 
           <div className="mt-12">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-              <p className="font-mono text-[10px] font-medium tracking-[0.16em] text-neutral-500 uppercase">
-                // the pipeline
-              </p>
-              <span className="font-mono text-[9px] tracking-[0.08em] text-neutral-400 uppercase">
-                04 steps
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="eyebrow">
+                  <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+                  The research pipeline
+                </p>
+                <h3 className="mt-1.5 font-display text-[1.25rem] font-extrabold tracking-[-0.025em] text-ink">
+                  Four steps from brief to roadmap
+                </h3>
+              </div>
+              <span className="pill">04 steps · tap to expand</span>
             </div>
-            <ol className="mt-px grid border-t border-l border-neutral-200 sm:grid-cols-2 lg:grid-cols-4">
-              {HOW_STEPS.map((step) => (
-                <li key={step.number} className="border-r border-b border-neutral-200 bg-white p-5">
-                  <span className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-[#0070f3]">
-                    {step.number}
-                  </span>
-                  <h3 className="mt-3 font-display text-[15px] leading-snug font-bold tracking-[-0.01em] text-neutral-950">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-[12.5px] leading-relaxed text-neutral-500">{step.body}</p>
-                </li>
+            <div className="mt-5 grid items-start gap-3 md:grid-cols-2">
+              {HOW_STEPS.map((step, index) => (
+                <details key={step.number} className="accordion-card group" open={index === 0}>
+                  <summary className="flex cursor-pointer list-none items-start gap-3 p-4 sm:p-5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft font-mono text-[10.5px] font-semibold text-brand-ink">
+                      {step.number}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-mono text-[9px] font-medium tracking-[0.12em] text-muted-2 uppercase">
+                        Step {step.number}
+                      </span>
+                      <span className="mt-1 block font-display text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink">
+                        {step.title}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className="mt-1.5 h-4 w-4 shrink-0 text-muted-2 transition duration-200 group-open:rotate-180 group-open:text-brand"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="accordion-body border-t border-line px-4 py-4 pl-16 text-[12.5px] leading-relaxed text-muted sm:px-5 sm:pl-[4.25rem]">
+                    {step.body}
+                  </div>
+                </details>
               ))}
-            </ol>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Features */}
-      <section id="features" className="scroll-mt-24 border-t border-line py-20">
+      <section id="features" className="scroll-mt-24 border-t border-line/70 py-16 sm:py-24">
         <div className="container-page">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
               <p className="eyebrow">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                // 03 Why LearnScout
+                Why LearnScout
               </p>
-              <h2 className="mt-3 font-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.04] font-bold tracking-[-0.03em] text-ink uppercase">
+              <h2 className="mt-3 font-display text-[clamp(1.85rem,3.8vw,2.65rem)] leading-[1.06] font-extrabold tracking-[-0.035em] text-ink">
                 Built to make recommendations accountable.
               </h2>
             </div>
@@ -318,14 +340,14 @@ export default function Home(): React.JSX.Element {
               return (
                 <article
                   key={feature.title}
-                  className={`card-flat p-5 transition duration-200 hover:border-brand/35 hover:shadow-card ${
+                  className={`card-flat lift-card p-5 sm:p-6 ${
                     feature.span ? 'md:col-span-2 lg:col-span-2' : ''
                   }`}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand/15 bg-brand-soft text-brand">
-                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/15 bg-linear-to-br from-brand-soft to-violet-soft text-brand-ink">
+                    <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-4 font-display text-[15px] font-bold tracking-[-0.01em] text-ink">
+                  <h3 className="mt-4 font-display text-[16px] font-bold tracking-[-0.015em] text-ink">
                     {feature.title}
                   </h3>
                   <p className="mt-2 max-w-2xl text-[12.5px] leading-relaxed text-muted">
@@ -340,9 +362,9 @@ export default function Home(): React.JSX.Element {
                       ].map((item, index) => (
                         <div
                           key={item}
-                          className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-2.5 py-2 font-mono text-[9.5px] tracking-[0.02em] text-muted uppercase"
+                          className="flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-2.5 py-2 font-mono text-[9.5px] tracking-[0.02em] text-muted uppercase"
                         >
-                          <span className="flex h-4 w-4 items-center justify-center rounded bg-brand/10 text-[9px] font-bold text-brand">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand-soft text-[9px] font-bold text-brand-ink">
                             {index + 1}
                           </span>
                           {item}
@@ -358,15 +380,15 @@ export default function Home(): React.JSX.Element {
       </section>
 
       {/* Scoring transparency */}
-      <section className="border-t border-line bg-canvas-2 py-20">
+      <section className="border-t border-line/80 bg-canvas-2 py-16 sm:py-24">
         <div className="container-page">
           <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-start lg:gap-16">
-            <div>
+            <div className="lg:sticky lg:top-28">
               <p className="eyebrow">
                 <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
-                // 04 The Match Score
+                The Match Score
               </p>
-              <h2 className="mt-3 font-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.04] font-bold tracking-[-0.03em] text-ink uppercase">
+              <h2 className="mt-3 font-display text-[clamp(1.85rem,3.8vw,2.65rem)] leading-[1.06] font-extrabold tracking-[-0.035em] text-ink">
                 Ten points. Six criteria. No black box.
               </h2>
               <p className="mt-3 text-[14px] leading-relaxed text-muted">
@@ -374,7 +396,7 @@ export default function Home(): React.JSX.Element {
                 what matters most for learning: fit for your goal and level, then credibility and
                 depth.
               </p>
-              <p className="mt-4 rounded-lg border border-line bg-surface px-4 py-3 font-mono text-[10.5px] leading-relaxed tracking-[0.02em] text-muted">
+              <p className="mt-4 rounded-2xl border border-brand/15 bg-brand-soft/60 px-4 py-3 font-mono text-[10.5px] leading-relaxed tracking-[0.02em] text-muted">
                 A score is a comparison aid, not a guarantee. LearnScout shows the breakdown and
                 never presents the number as a review score from real students.
               </p>
@@ -392,7 +414,7 @@ export default function Home(): React.JSX.Element {
                 <p className="font-mono text-[10.5px] font-medium tracking-[0.12em] text-ink uppercase">
                   Scoring weights
                 </p>
-                <span className="pill border-brand/15 bg-brand-soft text-brand-ink">Out of 10</span>
+                <span className="pill border-brand/20 bg-brand-soft text-brand-ink">Out of 10</span>
               </div>
               <ul className="mt-4 space-y-4">
                 {SCORING_CRITERIA.map((criterion) => (
@@ -404,13 +426,13 @@ export default function Home(): React.JSX.Element {
                           {criterion.description}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-md border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
+                      <span className="shrink-0 rounded-lg border border-brand/15 bg-brand-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-ink tabular-nums">
                         {criterion.max} pt{criterion.max === 1 ? '' : 's'}
                       </span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
                       <div
-                        className="h-full rounded-full bg-brand"
+                        className="h-full rounded-full bg-linear-to-r from-brand to-violet"
                         style={{ width: `${(criterion.max / 10) * 100}%` }}
                       />
                     </div>
@@ -423,20 +445,20 @@ export default function Home(): React.JSX.Element {
       </section>
 
       {/* Popular topics */}
-      <section className="border-t border-line py-20">
+      <section className="border-t border-line/70 py-16 sm:py-24">
         <div className="container-page">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="eyebrow">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                // Starting points
+                Starting points
               </p>
-              <h2 className="mt-3 font-display text-[1.75rem] font-bold tracking-[-0.03em] text-ink uppercase">
+              <h2 className="mt-3 font-display text-[clamp(1.75rem,3.5vw,2.4rem)] font-extrabold tracking-[-0.03em] text-ink">
                 Not sure where to begin?
               </h2>
             </div>
-            <p className="font-mono text-[10px] tracking-[0.06em] text-muted uppercase">
-              Choose a topic to prefill the form.
+            <p className="font-mono text-[10px] tracking-[0.06em] text-muted-2 uppercase">
+              Choose a topic to prefill the builder.
             </p>
           </div>
 
@@ -447,10 +469,10 @@ export default function Home(): React.JSX.Element {
                 <Link
                   key={topic.label}
                   to={`/?topic=${encodeURIComponent(topic.label)}#discover`}
-                  className="group card-flat flex items-center gap-3.5 p-4 transition duration-200 hover:border-brand/35 hover:shadow-card"
+                  className="group card-flat lift-card flex items-center gap-3.5 p-4"
                 >
                   <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${topic.tint}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${topic.tint}`}
                   >
                     <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   </span>
@@ -463,7 +485,7 @@ export default function Home(): React.JSX.Element {
                     </span>
                   </span>
                   <ArrowUpRight
-                    className="h-4 w-4 shrink-0 text-muted-2 transition group-hover:text-brand"
+                    className="h-4 w-4 shrink-0 text-muted-2 transition duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
                     aria-hidden="true"
                   />
                 </Link>
@@ -474,11 +496,11 @@ export default function Home(): React.JSX.Element {
       </section>
 
       {/* FAQ preview */}
-      <section className="border-t border-line bg-canvas-2 py-20">
+      <section className="border-t border-line/80 bg-canvas-2 py-16 sm:py-24">
         <div className="container-page grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
           <div>
-            <p className="eyebrow">// Common questions</p>
-            <h2 className="mt-3 font-display text-[1.75rem] font-bold tracking-[-0.03em] text-ink uppercase">
+            <p className="eyebrow">Common questions</p>
+            <h2 className="mt-3 font-display text-[clamp(1.75rem,3.5vw,2.4rem)] leading-[1.08] font-extrabold tracking-[-0.03em] text-ink">
               Honest answers before you start.
             </h2>
             <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
@@ -491,14 +513,14 @@ export default function Home(): React.JSX.Element {
           </div>
           <div className="space-y-3">
             {FAQ_PREVIEW.map((item) => (
-              <details key={item.question} className="group card-flat overflow-hidden">
+              <details key={item.question} className="accordion-card group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[13.5px] font-semibold text-ink">
                   {item.question}
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 font-mono text-muted transition group-open:rotate-45">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 font-mono text-muted transition duration-200 group-open:rotate-45 group-open:border-brand/25 group-open:bg-brand-soft group-open:text-brand-ink">
                     +
                   </span>
                 </summary>
-                <p className="border-t border-line px-5 py-4 text-[12.5px] leading-relaxed text-muted">
+                <p className="accordion-body border-t border-line px-5 py-4 text-[12.5px] leading-relaxed text-muted">
                   {item.answer}
                 </p>
               </details>
@@ -508,29 +530,37 @@ export default function Home(): React.JSX.Element {
       </section>
 
       {/* CTA */}
-      <section className="pt-16 pb-4">
+      <section className="pt-16 pb-4 sm:pt-20">
         <div className="container-page">
-          <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#111317] px-6 py-9 text-white shadow-lift sm:px-10 sm:py-11">
+          <div className="bg-studio-cta relative overflow-hidden rounded-[28px] border border-white/10 px-6 py-9 text-white shadow-lift sm:px-10 sm:py-12">
             <div
-              className="pointer-events-none absolute inset-0 bg-editorial-grid opacity-60"
+              className="pointer-events-none absolute inset-0 opacity-50"
+              style={{
+                backgroundImage: 'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)',
+                backgroundSize: '22px 22px',
+              }}
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute -top-24 right-8 h-56 w-56 rounded-full bg-white/10 blur-3xl"
               aria-hidden="true"
             />
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-xl">
-                <p className="font-mono text-[10px] font-medium tracking-[0.16em] text-[#6fb6ff] uppercase">
-                  // One brief. A real path.
+                <p className="font-mono text-[10px] font-medium tracking-[0.16em] text-[#BFDBFE] uppercase">
+                  One brief. A real path.
                 </p>
-                <h2 className="mt-2 font-display text-[1.6rem] leading-tight font-bold tracking-[-0.02em] uppercase sm:text-[1.9rem]">
+                <h2 className="mt-2 font-display text-[clamp(1.55rem,3.6vw,2.1rem)] leading-tight font-extrabold tracking-[-0.03em]">
                   Stop collecting tabs. Start learning in order.
                 </h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/60">
+                <p className="mt-2 text-[13px] leading-relaxed text-white/70">
                   Describe what you want to learn and get a researched, staged roadmap with real
                   resources.
                 </p>
               </div>
               <Link
                 to="/#discover"
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#111317] uppercase transition hover:bg-neutral-200"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-semibold text-[#0F172A] shadow-[0_18px_36px_-20px_rgba(0,0,0,0.7)] transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 active:scale-[0.98]"
               >
                 Find my best resources
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

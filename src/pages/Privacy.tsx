@@ -40,7 +40,7 @@ export default function Privacy(): React.JSX.Element {
 
       <div className="container-page py-12 sm:py-16">
         <div className="prose-page mx-auto max-w-3xl">
-          <div className="rounded-xl border border-line bg-surface-2/70 p-4">
+          <div className="rounded-2xl border border-brand/15 bg-linear-to-br from-brand-soft/70 via-surface to-violet-soft/50 p-4 shadow-[0_12px_30px_-26px_rgba(30,27,75,0.4)]">
             <p className="mb-0 text-[12.5px] leading-relaxed text-muted">
               <strong>In short:</strong> LearnScout does not create user profiles. It processes the
               learning preferences you submit, sends the necessary parts to Tavily, YouTube and Google

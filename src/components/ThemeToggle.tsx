@@ -23,10 +23,10 @@ export function ThemeToggle({
     <button
       type="button"
       onClick={() => setTheme(nextTheme)}
-      className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition duration-200 active:scale-[0.97] ${
+      className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] ${
         variant === 'dark'
-          ? 'border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:bg-white/10 hover:text-white'
-          : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+          ? 'border-white/10 bg-white/5 text-white/70 hover:border-white/25 hover:bg-white/10 hover:text-white'
+          : 'border-line bg-surface text-muted shadow-[0_6px_16px_-14px_rgba(30,27,75,0.45)] hover:border-brand/35 hover:bg-brand-soft hover:text-brand-ink'
       } ${className}`}
       aria-label={`Switch to ${nextTheme} mode`}
       title={`Switch to ${nextTheme} mode`}

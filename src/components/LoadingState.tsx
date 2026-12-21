@@ -59,36 +59,44 @@ export function LoadingState({
   }
 
   return (
-    <div className="container-page py-10 sm:py-14">
-      <div className="mx-auto max-w-2xl" role="status" aria-live="polite">
-        <div className="card overflow-hidden">
-          <div className="border-b border-line bg-surface-2 p-6 text-center sm:p-8">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center">
-              <Logo size={48} showWordmark={false} className="animate-float" />
-            </div>
-            <h1 className="mt-4 text-[1.45rem] font-semibold tracking-[-0.02em] text-ink sm:text-[1.6rem]">
-              Researching real resources
-            </h1>
-            <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-muted">
-              {request
-                ? `Building an evidence-based shortlist for “${request.topic}”.`
-                : 'Building an evidence-based shortlist for your topic.'}
-            </p>
-            {request ? (
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                <span className="pill border-brand/20 bg-brand-soft text-brand-ink">
-                  {LEVEL_LABELS[request.level]}
-                </span>
-                <span className="pill">{BUDGET_LABELS[request.budget]}</span>
-                <span className="pill">{request.resourceCount} recommendations</span>
+    <div className="relative overflow-hidden py-10 sm:py-14">
+      <div className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-75" aria-hidden="true" />
+      <div className="container-page relative">
+        <div className="mx-auto max-w-2xl" role="status" aria-live="polite">
+          <div className="card overflow-hidden">
+            <div className="relative overflow-hidden border-b border-line bg-surface-2 p-6 text-center sm:p-8">
+              <div
+                className="pointer-events-none absolute inset-0 bg-dotgrid opacity-25 mask-fade-b"
+                aria-hidden="true"
+              />
+              <div className="relative">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-brand/15 bg-surface shadow-card">
+                  <Logo size={44} showWordmark={false} className="animate-float" />
+                </div>
+                <h1 className="mt-4 font-display text-[1.5rem] font-extrabold tracking-[-0.025em] text-ink sm:text-[1.65rem]">
+                  Researching real resources
+                </h1>
+                <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-muted">
+                  {request
+                    ? `Building an evidence-based shortlist for “${request.topic}”.`
+                    : 'Building an evidence-based shortlist for your topic.'}
+                </p>
+                {request ? (
+                  <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                    <span className="pill border-brand/20 bg-brand-soft text-brand-ink">
+                      {LEVEL_LABELS[request.level]}
+                    </span>
+                    <span className="pill bg-surface">{BUDGET_LABELS[request.budget]}</span>
+                    <span className="pill bg-surface">{request.resourceCount} recommendations</span>
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
+            </div>
 
-          <div className="p-5 sm:p-6">
-            <p className="text-[10.5px] font-semibold tracking-[0.14em] text-muted-2 uppercase">
-              Progress
-            </p>
+            <div className="p-5 sm:p-6">
+              <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-muted-2 uppercase">
+                Progress
+              </p>
             <ol className="mt-3 space-y-2.5">
               {RESEARCH_STEPS.map((step, index) => {
                 const Icon = step.icon
@@ -165,6 +173,7 @@ export function LoadingState({
           ))}
         </div>
       </div>
+    </div>
     </div>
   )
 }

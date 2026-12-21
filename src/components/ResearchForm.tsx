@@ -361,11 +361,11 @@ function SectionHeading({
 }): React.JSX.Element {
   return (
     <div className="mb-3 flex items-start gap-3">
-      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-brand/20 bg-brand-soft text-[10.5px] font-bold text-brand">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-brand/20 bg-brand-soft font-mono text-[10px] font-semibold text-brand-ink shadow-[0_6px_14px_-10px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
         {step}
       </span>
       <div>
-        <h2 id={id} className="text-[15px] font-semibold tracking-tight text-ink">
+        <h2 id={id} className="font-display text-[15px] font-bold tracking-[-0.01em] text-ink">
           {title}
         </h2>
         <p className="mt-0.5 text-[12.5px] text-muted">{description}</p>
@@ -489,16 +489,16 @@ export function ResearchForm(): React.JSX.Element {
       aria-label="Find learning resources"
       className="w-full max-w-full min-w-0 text-left"
     >
-      <div className="flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-start md:justify-between md:gap-6">
+      <div className="flex flex-col gap-4 border-b border-line/80 pb-5 md:flex-row md:items-start md:justify-between md:gap-6">
         <div className="min-w-0">
           <p className="eyebrow">
             <SparkleMark />
-            Resource discovery
+            Learning Path Builder
           </p>
-          <h2 className="mt-1.5 text-[1.2rem] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.4rem] lg:text-[1.45rem]">
-            Tell LearnScout what you want to learn
+          <h2 className="mt-2 font-display text-[1.3rem] leading-tight font-extrabold tracking-[-0.025em] text-ink sm:text-[1.5rem]">
+            Tell us where you want to go
           </h2>
-          <p className="mt-1.5 hidden max-w-md text-[12.5px] leading-relaxed text-muted sm:block">
+          <p className="mt-1.5 max-w-lg text-[12.5px] leading-relaxed text-muted">
             A few choices help LearnScout find real resources that fit your goal. Takes under a
             minute.
           </p>
@@ -507,7 +507,7 @@ export function ResearchForm(): React.JSX.Element {
           <button
             type="submit"
             disabled={isLoading}
-            className="btn-primary h-11 w-full px-5 text-[13.5px] md:w-auto"
+            className="btn-primary h-11 w-full px-5 text-[13px] md:w-auto"
           >
             {isLoading ? (
               <>
@@ -552,9 +552,9 @@ export function ResearchForm(): React.JSX.Element {
           <label htmlFor="topic" className="sr-only">
             Topic
           </label>
-          <div className="relative">
+          <div className={`builder-search ${errors.topic ? 'builder-search-invalid' : ''}`}>
             <Search
-              className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted-2"
+              className="pointer-events-none absolute top-1/2 left-4 z-10 h-[19px] w-[19px] -translate-y-1/2 text-brand"
               aria-hidden="true"
             />
             <input
@@ -569,10 +569,16 @@ export function ResearchForm(): React.JSX.Element {
               onChange={(event) => update('topic', event.target.value)}
               aria-invalid={Boolean(errors.topic)}
               aria-describedby={errors.topic ? 'topic-error' : 'topic-help'}
-              className={`input h-[52px] pr-4 pl-11 text-[15px] ${
+              className={`input h-[56px] pr-4 pl-12 text-[15.5px] font-medium ${
                 errors.topic ? 'input-invalid' : ''
               }`}
             />
+            <span
+              className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 items-center gap-1 rounded-lg border border-line bg-surface-2 px-2 py-1 font-mono text-[9px] tracking-[0.06em] text-muted-2 uppercase sm:inline-flex"
+              aria-hidden="true"
+            >
+              Enter ↵
+            </span>
           </div>
           {errors.topic ? (
             <p id="topic-error" className="field-error" role="alert">
@@ -585,18 +591,24 @@ export function ResearchForm(): React.JSX.Element {
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[11.5px] font-medium text-muted-2">Try:</span>
-            {TOPIC_EXAMPLES.map((topic) => (
-              <button
-                key={topic}
-                type="button"
-                onClick={() => update('topic', topic)}
-                className="chip cursor-pointer"
-              >
-                {topic}
-              </button>
-            ))}
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 font-mono text-[9.5px] font-medium tracking-[0.1em] text-muted-2 uppercase">
+              Quick picks
+            </span>
+            {TOPIC_EXAMPLES.map((topic) => {
+              const active = cleanText(values.topic).toLowerCase() === topic.toLowerCase()
+              return (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => update('topic', topic)}
+                  aria-pressed={active}
+                  className={`chip cursor-pointer ${active ? 'chip-active' : ''}`}
+                >
+                  {topic}
+                </button>
+              )
+            })}
           </div>
         </section>
 
@@ -857,10 +869,10 @@ export function ResearchForm(): React.JSX.Element {
         </section>
       </div>
 
-      <div className="mt-8 rounded-xl border border-line bg-surface-2/80 p-4 sm:p-5">
+      <div className="mt-8 rounded-2xl border border-brand/15 bg-linear-to-br from-brand-soft/80 via-surface-2 to-violet-soft/60 p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+            <p className="flex items-center gap-1.5 font-display text-[12.5px] font-bold text-ink">
               <SparkleMark />
               Your research brief
             </p>

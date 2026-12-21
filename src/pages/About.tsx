@@ -118,18 +118,19 @@ export default function About(): React.JSX.Element {
             </p>
           </div>
 
-          <aside className="space-y-4">
-            <div className="card p-5">
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <div className="card p-5 sm:p-6">
               <p className="eyebrow">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Our principles
               </p>
+              <span className="brand-rule mt-3" aria-hidden="true" />
               <ul className="mt-4 space-y-4">
                 {PRINCIPLES.map((principle) => {
                   const Icon = principle.icon
                   return (
                     <li key={principle.title} className="flex gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand/15 bg-brand-soft text-brand">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand/15 bg-linear-to-br from-brand-soft to-violet-soft text-brand-ink">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div>
@@ -144,12 +145,13 @@ export default function About(): React.JSX.Element {
               </ul>
             </div>
 
-            <div className="card p-5">
+            <div className="card p-5 sm:p-6">
               <p className="eyebrow">
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                 Technology, plainly
               </p>
-              <ul className="mt-3 space-y-2.5 text-[11.5px] leading-relaxed text-muted">
+              <span className="brand-rule mt-3" aria-hidden="true" />
+              <ul className="mt-3.5 space-y-2.5 text-[11.5px] leading-relaxed text-muted">
                 <li className="flex gap-2">
                   <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
                   React, TypeScript and Vite for the interface.
@@ -169,12 +171,13 @@ export default function About(): React.JSX.Element {
               </ul>
             </div>
 
-            <div className="card p-5">
+            <div className="card p-5 sm:p-6">
               <p className="eyebrow">
                 <BrainCircuit className="h-3.5 w-3.5" aria-hidden="true" />
                 Honest limits
               </p>
-              <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+              <span className="brand-rule mt-3" aria-hidden="true" />
+              <p className="mt-3.5 text-[11.5px] leading-relaxed text-muted">
                 Search providers do not expose everything. A page may be free but not say so, a
                 creator may be credible but new, or a site may block automated link checks. In those
                 cases LearnScout marks the information as unconfirmed instead of guessing. Pricing,
@@ -186,15 +189,19 @@ export default function About(): React.JSX.Element {
 
         <section
           id="contact"
-          className="mx-auto mt-14 max-w-5xl scroll-mt-28 rounded-[22px] border border-line bg-surface p-6 shadow-card sm:p-8"
+          className="relative mx-auto mt-14 max-w-5xl scroll-mt-28 overflow-hidden rounded-[24px] border border-line bg-surface p-6 shadow-card sm:p-8"
         >
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div
+            className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-70"
+            aria-hidden="true"
+          />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-xl">
               <p className="eyebrow">
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                 Contact and feedback
               </p>
-              <h2 className="mt-2 text-[1.35rem] font-semibold tracking-[-0.02em] text-ink">
+              <h2 className="mt-2 font-display text-[1.4rem] font-extrabold tracking-[-0.025em] text-ink">
                 Found a problem or an inaccurate result?
               </h2>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted">

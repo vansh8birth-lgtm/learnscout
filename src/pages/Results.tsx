@@ -89,11 +89,16 @@ function RequestSummary({ response }: { response: ResearchResponse }): React.JSX
       ].map((stat) => {
         const Icon = stat.icon
         return (
-          <div key={stat.label} className="rounded-xl border border-line bg-surface p-3">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-soft text-brand">
+          <div
+            key={stat.label}
+            className="rounded-2xl border border-line bg-surface p-3.5 shadow-[0_10px_26px_-24px_rgba(30,27,75,0.4)] transition duration-200 hover:-translate-y-0.5 hover:border-brand/25"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-linear-to-br from-brand-soft to-violet-soft text-brand-ink">
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <p className="mt-2 text-[16px] leading-none font-bold tabular-nums text-ink">{stat.value}</p>
+            <p className="mt-2.5 font-display text-[17px] leading-none font-extrabold text-ink tabular-nums">
+              {stat.value}
+            </p>
             <p className="mt-1 text-[10.5px] leading-snug text-muted">{stat.label}</p>
           </div>
         )
@@ -109,18 +114,20 @@ function RequestSummary({ response }: { response: ResearchResponse }): React.JSX
 function NoResults({ response, onRetry }: { response: ResearchResponse; onRetry: () => void }): React.JSX.Element {
   return (
     <section className="card overflow-hidden">
-      <div className="border-b border-line bg-warning-soft/60 p-6 text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-warning/25 bg-surface text-warning">
+      <div className="border-b border-line bg-warning-soft/70 p-6 text-center sm:p-7">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-warning/25 bg-surface text-warning shadow-card">
           <Search className="h-5 w-5" aria-hidden="true" />
         </span>
-        <h2 className="mt-3 text-[1.2rem] font-semibold text-ink">No confident recommendation yet</h2>
+        <h2 className="mt-3 font-display text-[1.25rem] font-extrabold tracking-[-0.02em] text-ink">
+          No confident recommendation yet
+        </h2>
         <p className="mx-auto mt-2 max-w-xl text-[12.5px] leading-relaxed text-muted">
           {response.message ??
             'LearnScout did not find enough trustworthy candidates that matched your constraints. It will not fill the gap with invented or random resources.'}
         </p>
       </div>
       <div className="p-5 sm:p-6">
-        <p className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+        <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
           You could try
         </p>
         <ul className="mt-2 grid gap-2 text-[12px] text-muted sm:grid-cols-2">
@@ -130,7 +137,7 @@ function NoResults({ response, onRetry }: { response: ResearchResponse; onRetry:
             'Adding specific context about what you already know.',
             'Retrying — search providers can be temporarily limited.',
           ].map((item) => (
-            <li key={item} className="flex items-start gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2">
+            <li key={item} className="flex items-start gap-2 rounded-xl border border-line bg-surface-2/70 px-3 py-2">
               <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
               {item}
             </li>
@@ -198,26 +205,29 @@ export default function Results(): React.JSX.Element {
   if (!request && !result) {
     return (
       <>
-        <section className="container-page py-16 sm:py-24">
-          <div className="mx-auto max-w-lg text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface text-brand shadow-card">
-              <Search className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <h1 className="mt-5 text-[1.6rem] font-semibold tracking-[-0.03em] text-ink">
-              No research to show yet
-            </h1>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-              Tell LearnScout what you want to learn and it will search real sources, evaluate the
-              candidates and build your roadmap.
-            </p>
-            <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-              <Link to="/#discover" className="btn-primary h-11 px-5 text-[13px]">
-                Start a research request
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link to="/saved" className="btn-secondary h-11 px-5 text-[13px]">
-                View saved results
-              </Link>
+        <section className="relative overflow-hidden py-16 sm:py-24">
+          <div className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-80" aria-hidden="true" />
+          <div className="container-page relative">
+            <div className="mx-auto max-w-lg text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-brand/15 bg-surface text-brand shadow-card">
+                <Search className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <h1 className="mt-5 font-display text-[1.65rem] font-extrabold tracking-[-0.03em] text-ink">
+                No research to show yet
+              </h1>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+                Tell LearnScout what you want to learn and it will search real sources, evaluate the
+                candidates and build your roadmap.
+              </p>
+              <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+                <Link to="/#discover" className="btn-primary h-11 px-5 text-[13px]">
+                  Start a research request
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link to="/saved" className="btn-secondary h-11 px-5 text-[13px]">
+                  View saved results
+                </Link>
+              </div>
             </div>
           </div>
         </section>
@@ -339,47 +349,53 @@ export default function Results(): React.JSX.Element {
           </div>
         ) : null}
 
-        <header className="mt-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="pill border-brand/15 bg-brand-soft text-brand-ink">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Research result · Stage {stage}
-            </span>
-            {result.summary.servicesUsed.map((service) => (
-              <span key={service} className="pill">
-                {service}
+        <header className="relative mt-5 overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card sm:p-7">
+          <div
+            className="pointer-events-none absolute inset-0 bg-studio-mesh opacity-80"
+            aria-hidden="true"
+          />
+          <div className="relative">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="pill border-brand/20 bg-brand-soft text-brand-ink">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Research result · Stage {stage}
               </span>
-            ))}
-            <span className="pill">
-              <Globe className="h-3 w-3" aria-hidden="true" />
-              {result.summary.freshnessMode === 'fast-changing'
-                ? 'Fast-changing topic'
-                : 'Stable subject'}
-            </span>
-            {result.summary.fallback === 'heuristic' ? (
-              <span className="pill border-warning/30 bg-warning-soft text-warning">
-                Heuristic fallback
+              {result.summary.servicesUsed.map((service) => (
+                <span key={service} className="pill">
+                  {service}
+                </span>
+              ))}
+              <span className="pill">
+                <Globe className="h-3 w-3" aria-hidden="true" />
+                {result.summary.freshnessMode === 'fast-changing'
+                  ? 'Fast-changing topic'
+                  : 'Stable subject'}
               </span>
-            ) : null}
-          </div>
+              {result.summary.fallback === 'heuristic' ? (
+                <span className="pill border-warning/30 bg-warning-soft text-warning">
+                  Heuristic fallback
+                </span>
+              ) : null}
+            </div>
 
-          <h1 className="mt-3 text-[clamp(1.55rem,6.5vw,2.4rem)] leading-[1.1] font-semibold tracking-[-0.035em] break-words text-ink">
-            Learning path for <span className="text-gradient">{topic}</span>
-          </h1>
-          <p className="mt-2 text-[12.5px] text-muted">
-            {LEVEL_LABELS[result.request.level]} · {GOAL_LABELS[result.request.goal]}
-            {result.request.goalDetail ? ` (${result.request.goalDetail})` : ''} · Researched{' '}
-            {formatRelativeTime(result.summary.generatedAt) ?? 'recently'}
-          </p>
+            <h1 className="mt-3 font-display text-[clamp(1.65rem,6vw,2.55rem)] leading-[1.08] font-extrabold tracking-[-0.04em] break-words text-ink">
+              Learning path for <span className="text-gradient">{topic}</span>
+            </h1>
+            <p className="mt-2 text-[12.5px] text-muted">
+              {LEVEL_LABELS[result.request.level]} · {GOAL_LABELS[result.request.goal]}
+              {result.request.goalDetail ? ` (${result.request.goalDetail})` : ''} · Researched{' '}
+              {formatRelativeTime(result.summary.generatedAt) ?? 'recently'}
+            </p>
 
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="pill">{FORMAT_LABELS[result.request.resourcePreference]}</span>
-            <span className="pill">{BUDGET_LABELS[result.request.budget]}</span>
-            <span className="pill">
-              {languageLabel(result.request.language, result.request.otherLanguage)}
-            </span>
-            <span className="pill">{DURATION_LABELS[result.request.duration]}</span>
-            <span className="pill">{pluralize(result.request.resourceCount, 'resource requested')}</span>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="pill">{FORMAT_LABELS[result.request.resourcePreference]}</span>
+              <span className="pill">{BUDGET_LABELS[result.request.budget]}</span>
+              <span className="pill">
+                {languageLabel(result.request.language, result.request.otherLanguage)}
+              </span>
+              <span className="pill">{DURATION_LABELS[result.request.duration]}</span>
+              <span className="pill">{pluralize(result.request.resourceCount, 'resource requested')}</span>
+            </div>
           </div>
         </header>
 
@@ -399,15 +415,15 @@ export default function Results(): React.JSX.Element {
         </div>
 
         {allNotes.length > 0 ? (
-          <details className="group mt-4 rounded-xl border border-line bg-surface-2/70 px-4 py-3" open>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11.5px] font-semibold text-ink">
+          <details className="accordion-card group mt-4" open>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-[11.5px] font-semibold text-ink">
               <span className="flex items-center gap-1.5">
                 <Gauge className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                 Research notes and limitations
               </span>
               <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <ul className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+            <ul className="accordion-body space-y-1.5 border-t border-line px-4 py-3">
               {allNotes.map((note) => (
                 <li key={note} className="flex items-start gap-2 text-[11.5px] leading-relaxed text-muted">
                   <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand/60" aria-hidden="true" />
@@ -433,7 +449,7 @@ export default function Results(): React.JSX.Element {
                   </p>
                   <h2
                     id="recommendations-heading"
-                    className="mt-2 text-[1.4rem] font-semibold tracking-[-0.02em] text-ink"
+                    className="mt-2 font-display text-[1.45rem] leading-tight font-extrabold tracking-[-0.025em] text-ink"
                   >
                     {pluralize(result.resources.length, 'resource')} selected for you
                   </h2>
@@ -442,30 +458,32 @@ export default function Results(): React.JSX.Element {
                   </p>
                 </div>
 
-                <details className="group w-full rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5 sm:w-auto sm:max-w-xs">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-semibold text-ink">
+                <details className="accordion-card group w-full sm:w-auto sm:max-w-xs">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[11px] font-semibold text-ink">
                     <span className="flex items-center gap-1.5">
                       <Gauge className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                       How the score works
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" aria-hidden="true" />
                   </summary>
-                  <ul className="mt-2 space-y-1 border-t border-line pt-2">
-                    {SCORING_CRITERIA.map((criterion) => (
-                      <li
-                        key={criterion.key}
-                        className="flex items-center justify-between gap-3 text-[10.5px] text-muted"
-                      >
-                        <span>{criterion.label}</span>
-                        <span className="font-semibold tabular-nums text-ink-soft">
-                          {criterion.max}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 border-t border-line pt-2 text-[10px] leading-snug text-muted-2">
-                    Scores compare fit to your brief. They are not review ratings or guarantees.
-                  </p>
+                  <div className="accordion-body border-t border-line px-3.5 py-3">
+                    <ul className="space-y-1">
+                      {SCORING_CRITERIA.map((criterion) => (
+                        <li
+                          key={criterion.key}
+                          className="flex items-center justify-between gap-3 text-[10.5px] text-muted"
+                        >
+                          <span>{criterion.label}</span>
+                          <span className="font-semibold tabular-nums text-ink-soft">
+                            {criterion.max}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 border-t border-line pt-2 text-[10px] leading-snug text-muted-2">
+                      Scores compare fit to your brief. They are not review ratings or guarantees.
+                    </p>
+                  </div>
                 </details>
               </div>
 

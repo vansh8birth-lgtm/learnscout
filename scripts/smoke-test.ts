@@ -6,15 +6,17 @@
  * Run with: npm test
  */
 import assert from 'node:assert/strict'
-import { buildQueryPlan, isFastChangingTopic, levelForStage } from '../functions/_lib/queries'
+import { buildQueryPlan, isAcademicTopic, isFastChangingTopic, levelForStage } from '../functions/_lib/queries'
 import {
   filterAndRankCandidates,
+  inferWebFormat,
   pruneCandidatesForEvaluation,
   webResultToCandidate,
   type Candidate,
 } from '../functions/_lib/candidates'
 import {
   domainOf,
+  isKnownFreeHost,
   isSafePublicUrl,
   normalizeUrlForComparison,
   titlesAreSimilar,
@@ -28,6 +30,7 @@ import {
   normalizeBreakdown,
 } from '../functions/_lib/scoring'
 import {
+  channelCredibilityOf,
   parseIsoDuration,
   passesRelaxedVideoGate,
   passesStrictVideoGate,
@@ -232,6 +235,150 @@ async function main(): Promise<void> {
     assert.equal(isFastChangingTopic('Python Django'), true)
     assert.equal(isFastChangingTopic('Large language models'), true)
     assert.equal(isFastChangingTopic('World history'), false)
+  })
+
+  await test('academic topics are detected without affecting software or AI topics', () => {
+    for (const topic of ['calculus', 'kinematics', 'organic chemistry', 'linear algebra', 'world history']) {
+      assert.equal(isAcademicTopic(topic), true, `${topic} should be academic`)
+    }
+    for (const topic of ['Python', 'React hooks', 'machine learning', 'Docker', 'SQL joins']) {
+      assert.equal(isAcademicTopic(topic), false, `${topic} should stay on the technical path`)
+    }
+    assert.equal(
+      isAcademicTopic('machine learning for physics'),
+      false,
+      'fast-changing technology topics must keep the technical query path',
+    )
+  })
+
+  await test('academic query plans use educational language rather than software terms', () => {
+    const plan = buildQueryPlan({
+      ...baseRequest,
+      topic: 'kinematics',
+      level: 'intermediate',
+      goal: 'understand-fundamentals',
+    })
+    assert.equal(plan.academic, true)
+    const allQueries = [...plan.tavily, ...plan.youtube].join(' | ').toLowerCase()
+    assert.ok(allQueries.includes('lecture'), 'academic plan should ask for lectures')
+    assert.ok(
+      plan.youtube.some((query) => /lecture|problems|course/.test(query.toLowerCase())),
+      'academic video queries should be educational',
+    )
+    for (const banned of ['official documentation', 'engineering blog', 'project-based tutorial', ' best ']) {
+      assert.ok(!allQueries.includes(banned), `academic plan must not include "${banned}"`)
+    }
+
+    const docsPlan = buildQueryPlan({
+      ...baseRequest,
+      topic: 'calculus',
+      resourcePreference: 'documentation',
+    })
+    assert.ok(
+      docsPlan.tavily.some((query) => /reference notes|lecture notes|textbook/i.test(query)),
+      'academic documentation queries should ask for notes or textbook chapters',
+    )
+
+    const codePlan = buildQueryPlan({ ...baseRequest, topic: 'React hooks' })
+    assert.equal(codePlan.academic, false)
+    assert.ok(
+      codePlan.tavily.some((query) => query.toLowerCase().includes('official documentation')),
+      'technical documentation queries must remain unchanged',
+    )
+  })
+
+  await test('reputable academic hosts are recognised for format and free access', () => {
+    assert.equal(
+      inferWebFormat('https://tutorial.math.lamar.edu/classes/calci/calci.aspx', 'Calculus I'),
+      'documentation',
+    )
+    assert.equal(
+      inferWebFormat('https://phys.libretexts.org/Bookshelves/Physics/Kinematics', 'Lecture Notes on Kinematics'),
+      'documentation',
+    )
+    assert.equal(isKnownFreeHost('phys.libretexts.org'), true)
+    assert.equal(isKnownFreeHost('physicsclassroom.com'), true)
+    assert.equal(isKnownFreeHost('betterexplained.com'), true)
+    assert.equal(isKnownFreeHost('tutorial.math.lamar.edu'), true)
+  })
+
+  await test('recognised academic channels gain credibility with real audience size', () => {
+    assert.equal(channelCredibilityOf('Khan Academy', 8_000_000, 9000), 'official')
+    assert.equal(channelCredibilityOf('MIT OpenCourseWare', 3_000_000, 2500), 'official')
+    assert.equal(channelCredibilityOf('Some Random Channel', 500_000, 200), 'established')
+    assert.equal(channelCredibilityOf('Khan Academy', 500, 2), 'unknown')
+  })
+
+  await test('academic relevance prompt asks for conceptual depth instead of coding projects', async () => {
+    const originalFetch = globalThis.fetch
+    let capturedBody = ''
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        capturedBody = String(init?.body ?? '')
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        evaluations: [{ id: 'c1' }],
+                        selectedIds: ['c1'],
+                        summary: 'ok',
+                        warnings: [],
+                        roadmap: null,
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }) as typeof fetch
+
+      await evaluateWithGemini({
+        apiKey: 'test-key',
+        model: 'gemini-2.5-flash',
+        request: {
+          ...baseRequest,
+          topic: 'kinematics',
+          level: 'intermediate',
+          goal: 'understand-fundamentals',
+        },
+        candidates: [
+          makeCandidate({
+            id: 'c1',
+            title: 'Kinematics lecture notes',
+            url: 'https://example.edu/kinematics',
+          }),
+        ],
+        stageNumber: 1,
+        targetLevel: 'intermediate',
+        freshnessMode: 'stable',
+        languageName: 'English',
+        deadline: Date.now() + 60_000,
+      })
+
+      assert.ok(capturedBody.includes('ACADEMIC/THEORY RELEVANCE RULES'))
+      assert.ok(capturedBody.includes('subjectType') && capturedBody.includes('academic/theory'))
+      assert.ok(capturedBody.includes('worked examples'))
+      assert.ok(capturedBody.includes('Do not require a code repository'))
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   await test('unsafe URLs are rejected', () => {

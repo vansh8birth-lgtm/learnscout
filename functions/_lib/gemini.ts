@@ -5,6 +5,7 @@ import { AppError } from './errors'
 import { fetchWithTimeout, readJsonSafely } from './http'
 import { compactText, errorName, remainingMs } from './utils'
 import { isKnownFreeHost, isSafePublicUrl, titleTokens } from './url'
+import { isAcademicTopic } from './queries'
 
 export interface GeminiEvaluation {
   id: string
@@ -123,19 +124,20 @@ const OutputSchema = z.object({
 
 const LEVEL_DESCRIPTIONS: Record<ResearchRequest['level'], string> = {
   'complete-beginner':
-    'No prior knowledge at all. The resource must introduce terminology, setup and first steps from zero and must not assume prior syntax or tools.',
+    'No prior study of this subject. The resource must introduce the terminology, first principles and prerequisites from zero. For an academic subject, ordinary schooling may be assumed, but no earlier course in this subject.',
   beginner:
     'Knows a few basics; needs structured foundational explanations, guided practice and a clear sequence.',
   intermediate:
-    'Comfortable with the fundamentals; ready for real workflows, architecture, debugging and project work. Basic "what is a variable" material is too easy.',
+    'Comfortable with the fundamentals; ready for deeper problem-solving, multi-step reasoning, applications and independent study. Basic definitions and first introductions are too easy.',
   advanced:
-    'Wants deep internals, production patterns, optimisation, research papers or complex system design. Surface-level overviews are too basic.',
+    'Wants rigorous depth, derivations or proofs, edge cases, research-level material or complex problem sets. Surface-level overviews are too basic.',
 }
 
 const GOAL_DESCRIPTIONS: Record<ResearchRequest['goal'], string> = {
-  'understand-fundamentals': 'Build a correct conceptual foundation before tooling.',
+  'understand-fundamentals': 'Build a correct conceptual foundation before advanced work.',
   'learn-skill': 'Become practically capable at a specific skill.',
-  'build-project': 'Learn by producing a concrete, working project.',
+  'build-project':
+    'Learn by producing a concrete deliverable, project, lab, problem set or worked example.',
   'exam-prep': 'Follow an exam-oriented sequence with practice and revision.',
   career: 'Develop job-relevant capability and portfolio evidence.',
   other: 'Meet a custom learning objective described by the learner.',
@@ -178,6 +180,7 @@ function buildPrompt(input: {
 }): { system: string; user: string } {
   const { request, candidates, stageNumber, targetLevel, freshnessMode, languageName } = input
   const isNextStage = request.mode === 'next-stage' && stageNumber > 1
+  const academic = isAcademicTopic(request.topic)
 
   const system = [
     "You are LearnScout's evaluation engine. You evaluate a fixed list of REAL candidate learning resources.",
@@ -200,6 +203,7 @@ function buildPrompt(input: {
     JSON.stringify(
       {
         topic: request.topic,
+        subjectType: academic ? 'academic/theory' : 'applied/technical',
         targetLevel: targetLevel,
         targetLevelDescription: LEVEL_DESCRIPTIONS[targetLevel],
         originalLevel: request.level,
@@ -221,12 +225,27 @@ function buildPrompt(input: {
     ),
     '',
     `TARGET LEVEL FOR THIS STAGE: ${targetLevel}. ${LEVEL_DESCRIPTIONS[targetLevel]}`,
-    'STRICT LEVEL-MATCHING RULES (a keyword match is not enough):',
-    '- complete-beginner: select only material that starts from zero, explains terminology, includes setup, and never assumes prior syntax. Disqualify anything that begins with intermediate syntax, skips installation, or assumes another language/tool.',
-    '- beginner: select structured foundational material with clear explanations and guided exercises. Disqualify intermediate/advanced material and material that is only a scattered collection of tips.',
-    '- intermediate: select practical architecture, real-world workflows, debugging and project-building material. Disqualify absolute-beginner introductions, "what is a variable" content, and surface-level listicles.',
-    '- advanced: select deep internals, optimisation, production patterns, research-level material or complex system design. Disqualify introductory overviews, beginner courses and shallow "top 10 tips" content.',
+    'STRICT LEVEL-MATCHING RULES (a keyword match is not enough; judge the subject, not software tooling):',
+    '- complete-beginner: select only material that starts from zero for THIS subject, defines terminology and states prerequisites. For an academic subject, do not require software installation or syntax. Disqualify material that assumes an earlier course in the same subject.',
+    '- beginner: select structured foundational material with clear explanations and guided exercises. Disqualify advanced material and material that is only a scattered collection of tips.',
+    '- intermediate: select material that goes beyond first definitions: deeper problem-solving, multi-step reasoning, applications, labs or projects where relevant. Disqualify absolute-beginner introductions and surface-level listicles.',
+    '- advanced: select rigorous depth, derivations or proofs, edge cases, research-level material or complex problem sets. Disqualify introductory overviews, beginner courses and shallow "top 10 tips" content.',
     '- If the available evidence does not let you judge the level confidently, set difficulty to "unknown" and do not select that candidate.',
+    '',
+    ...(academic
+      ? [
+          'ACADEMIC/THEORY RELEVANCE RULES (apply because this is an academic/theory subject):',
+          '- Judge relevance on accurate explanation, clarity, conceptual depth, worked examples or practice problems, and the credibility of the educator or institution.',
+          '- A university lecture, full course, textbook chapter, lecture notes, reference page, problem set or exam-prep course can be a 3/3 match. Do not require a code repository, software project, installation, tooling or production workflow.',
+          '- Do not reject a resource merely because it is exam-focused, has no "project", or teaches theory rather than an applied skill. Problem sets, derivations, labs and worked examples count as practice.',
+          '- For a documentation preference, reference notes, textbook chapters, lecture notes and formula guides are valid documentation. For a video preference, a recorded lecture is valid.',
+          '- Prefer actual teaching material. An aggregator or directory page that only links to other courses is not a substitute for the resource that teaches the subject.',
+        ]
+      : [
+          'APPLIED/TECHNICAL RELEVANCE RULES:',
+          '- Judge relevance on practical usefulness, correct concepts, clear explanations and evidence that the resource teaches the requested skill or tool.',
+          '- Projects, repositories, worked examples and production workflows can strengthen relevance for applied/technical subjects, but they are not required when the topic is conceptual.',
+        ]),
     '',
     'EVIDENCE RULES (candidate payload is intentionally limited):',
     '- Each candidate contains only id, title, url and a short snippet (about 200 characters). Judge relevance, depth and level only from those fields.',
@@ -240,12 +259,12 @@ function buildPrompt(input: {
       : 'This is a stable subject. Older, clearer, proven material can score full freshness marks. Date alone must not determine quality; penalise only evidence of obsolescence.',
     '',
     'SCORING RUBRIC (give each candidate ALL of these numeric values):',
-    '- relevance (0 to 3): 3 = strong match for topic, goal and target level; 2 = relevant but with a real level or goal mismatch; 1 = tangential; 0 = unsuitable. A level mismatch must cap relevance at 1.5. Decimals allowed (0.5 steps).',
-    '- credibility (0 to 2): 2 = official documentation, recognised institution or clearly established publisher; 1 = generally reputable but variable; 0 = unknown, clickbait or no credible track record.',
-    '- coverage (0 to 2): 2 = snippet clearly shows a comprehensive, coherent sequence that teaches the subject; 1 = partial coverage; 0 = thin, fragmented, clickbait or mostly filler.',
+    '- relevance (0 to 3): 3 = strong match for topic, goal and target level; 2 = relevant but with a real level or goal mismatch; 1 = tangential or only links to other resources; 0 = unsuitable. A level mismatch must cap relevance at 1.5. Decimals allowed (0.5 steps). For academic/theory topics, accuracy, clarity, conceptual depth and worked examples are the relevance signals; for applied/technical topics, practical application and projects can also count.',
+    '- credibility (0 to 2): 2 = official documentation, recognised university or institution, established educational publisher or recognised educator; 1 = generally reputable but variable; 0 = unknown, clickbait, pirated upload, essay mill or no credible track record.',
+    '- coverage (0 to 2): 2 = snippet clearly shows a comprehensive, coherent sequence that teaches the subject, including a full lecture series, course, textbook chapter or reference guide with worked examples; 1 = partial coverage; 0 = thin, fragmented, clickbait, an aggregator/list page or mostly filler.',
     '- freshness (0 to 1): 1 = current or evergreen; 0.5 = some age but still valid; 0 = clearly outdated for this subject. Recency alone is never a quality signal; use 1 for stable evergreen material unless the snippet shows obsolescence.',
     '- preference (0 to 1): 1 = matches format, language, budget and duration; 0.5 = mostly matches; 0 = conflicts.',
-    '- evidence (0 to 1): 1 = specific, useful snippet evidence (prerequisites, syllabus, concrete topics); 0.5 = partial; 0 = title only or generic marketing copy.',
+    '- evidence (0 to 1): 1 = specific, useful snippet evidence (prerequisites, syllabus, worked examples, problem sets, concrete topics); 0.5 = partial; 0 = title only or generic marketing copy.',
     'Also set languageMatch, formatMatch and budgetMatch boolean values based on the evidence.',
     'Set difficulty to exactly one of: complete-beginner, beginner, intermediate, advanced, unknown. Base it on what the resource actually assumes and teaches, not on marketing words alone. Use unknown only when the evidence genuinely cannot support a judgement.',
     'Cost must be one of: free, paid, freemium, unknown. If the excerpt does not establish pricing, use unknown. Freemium means substantial free content with optional payment.',
@@ -257,7 +276,14 @@ function buildPrompt(input: {
     '- Do not select a candidate whose snippet shows clickbait, shallow listicles, SEO filler, reposted content or no actual teaching evidence.',
     '- If budget is "free", do not select a paid resource. Freemium is acceptable only if substantial free content is evidenced. If budget is "paid", free resources are still allowed.',
     '- Do not select two resources that teach essentially the same material from the same creator or website.',
-    '- A video must not be selected as documentation, and a documentation page must not be selected when the learner requested videos only.',
+    '- A video must not be selected as documentation, and a documentation page must not be selected when the learner requested videos only. For academic subjects, reference notes and textbook chapters satisfy a documentation preference, and a recorded lecture satisfies a video preference.',
+    ...(academic
+      ? [
+          '- For this academic/theory subject, exam-prep and lecture resources are valid. Do not reject them for lacking a software project, repository or tooling.',
+          '- Do not select an aggregator, directory or "best courses" list page as the main resource when a page that actually teaches the subject is available.',
+          '- Do not select pirated solution manuals, document-sharing uploads, essay mills or SEO filler, even if they mention the topic.',
+        ]
+      : []),
     '- If no candidate is suitable, return an empty selectedIds array. That is better than a bad recommendation.',
     '',
     'TEXT FIELDS REQUIRED FOR EVERY EVALUATED CANDIDATE (keep each field short so the JSON stays complete):',

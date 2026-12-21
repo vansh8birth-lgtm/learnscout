@@ -69,6 +69,30 @@ const COURSE_HOSTS = [
   'class-central.com',
   'alison.com',
   'open.edu',
+  'ocw.mit.edu',
+  'oyc.yale.edu',
+  'saylor.org',
+  'nptel.ac.in',
+  'swayam.gov.in',
+]
+
+/**
+ * Reference sites that teach a subject directly (notes, textbook chapters,
+ * formula guides). They satisfy an academic "documentation" preference even
+ * though they are not software documentation hosts.
+ */
+const ACADEMIC_REFERENCE_HOSTS = [
+  'tutorial.math.lamar.edu',
+  'mathcentre.ac.uk',
+  'math.mit.edu',
+  'libretexts.org',
+  'hyperphysics.phy-astr.gsu.edu',
+  'physicsclassroom.com',
+  'betterexplained.com',
+  'mathsisfun.com',
+  'mathigon.org',
+  'ck12.org',
+  'masterorganicchemistry.com',
 ]
 
 /**
@@ -94,6 +118,12 @@ function isLikelyPaidPlatform(domain: string): boolean {
 
 function isOfficialDocumentationHost(domain: string): boolean {
   return DOC_HOSTS.some((host) => domain === host || domain.endsWith(`.${host}`))
+}
+
+function isAcademicReferenceHost(domain: string): boolean {
+  return ACADEMIC_REFERENCE_HOSTS.some(
+    (host) => domain === host || domain.endsWith(`.${host}`),
+  )
 }
 
 function isYouTubeHost(hostname: string): boolean {
@@ -132,6 +162,9 @@ export function inferWebFormat(url: string, title: string): ResourceFormat {
   }
   if (COURSE_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))) {
     return 'course'
+  }
+  if (isAcademicReferenceHost(host)) {
+    return 'documentation'
   }
   if (
     lowerTitle.includes('course') ||
@@ -340,7 +373,7 @@ export function filterAndRankCandidates(
     const picked: Candidate[] = []
     const domainCounts = new Map<string, number>()
     const firstPassLimit = (domain: string): number =>
-      isOfficialDocumentationHost(domain) ? 2 : 1
+      isOfficialDocumentationHost(domain) || isAcademicReferenceHost(domain) ? 2 : 1
 
     for (const candidate of input) {
       if (picked.length >= limit) break

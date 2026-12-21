@@ -199,6 +199,19 @@ const KNOWN_FREE_SUFFIXES = [
   'learn.microsoft.com',
   'developer.apple.com',
   'cloud.google.com',
+  // Reputable free academic references and course platforms. These are used only
+  // to avoid rejecting genuine educational material for a free-only budget when
+  // the page itself does not print a price.
+  'libretexts.org',
+  'physicsclassroom.com',
+  'betterexplained.com',
+  'mathsisfun.com',
+  'mathigon.org',
+  'ck12.org',
+  'saylor.org',
+  'open.edu',
+  'nptel.ac.in',
+  'swayam.gov.in',
 ]
 
 /**

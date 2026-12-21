@@ -7,6 +7,8 @@ export interface QueryPlan {
   languageName: string
   relevanceLanguage: string | null
   fastChanging: boolean
+  /** True for academic/theory subjects, which use educational rather than software queries. */
+  academic: boolean
   nextLevel: Level
 }
 
@@ -118,6 +120,101 @@ const STABLE_KEYWORDS = [
 ]
 
 /**
+ * Academic/theory subjects need different search language from software topics.
+ * These terms are deliberately limited to school and university disciplines:
+ * applied technology keywords stay on the existing software query path.
+ */
+const ACADEMIC_KEYWORDS = [
+  ...STABLE_KEYWORDS,
+  'kinematics',
+  'mechanics',
+  'dynamics',
+  'statics',
+  'thermodynamics',
+  'electromagnetism',
+  'optics',
+  'waves',
+  'quantum',
+  'relativity',
+  'astronomy',
+  'astrophysics',
+  'geology',
+  'earth science',
+  'anatomy',
+  'physiology',
+  'genetics',
+  'microbiology',
+  'biochemistry',
+  'organic chemistry',
+  'inorganic chemistry',
+  'physical chemistry',
+  'analytical chemistry',
+  'linear algebra',
+  'discrete mathematics',
+  'number theory',
+  'topology',
+  'real analysis',
+  'complex analysis',
+  'differential equations',
+  'multivariable calculus',
+  'precalculus',
+  'pre-calculus',
+  'literature',
+  'linguistics',
+  'grammar',
+  'psychology',
+  'sociology',
+  'anthropology',
+  'political science',
+  'law',
+  'medicine',
+  'nursing',
+  'pharmacology',
+  'microeconomics',
+  'macroeconomics',
+]
+
+const ACADEMIC_GOAL_PHRASES: Record<ResearchRequest['goal'], string> = {
+  'understand-fundamentals': 'fundamentals explained with worked examples',
+  'learn-skill': 'practice problems and worked examples',
+  'build-project': 'problem sets and applied exercises',
+  'exam-prep': 'exam preparation and practice problems',
+  career: 'university-level lectures and notes',
+  other: 'study guide with worked examples',
+}
+
+const ACADEMIC_FORMAT_WORDS: Record<ResearchRequest['resourcePreference'], string> = {
+  videos: 'video lectures',
+  documentation: 'reference notes and textbook chapters',
+  articles: 'study guides and explained articles',
+  courses: 'lecture courses',
+  mixed: 'lectures notes and problem sets',
+}
+
+/** Word-boundary match so "math" does not match "aftermath" and "law" not "flaw". */
+function mentionsKeyword(text: string, keyword: string): boolean {
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)
+}
+
+/**
+ * Academic/theory subjects are detected only when no fast-changing technology
+ * keyword is present. That keeps AI, ML and software requests on their existing
+ * query path while giving physics, maths, chemistry, biology and humanities
+ * topics natural educational queries.
+ */
+export function isAcademicTopic(topic: string): boolean {
+  const normalized = topic.toLowerCase().trim()
+  if (!normalized) return false
+
+  if (FAST_CHANGING_KEYWORDS.some((keyword) => mentionsKeyword(normalized, keyword))) {
+    return false
+  }
+
+  return ACADEMIC_KEYWORDS.some((keyword) => mentionsKeyword(normalized, keyword))
+}
+
+/**
  * Decides whether to favour up-to-date material. This is a transparent heuristic:
  * a keyword match makes a topic "fast-changing", but Gemini is still instructed
  * not to treat a publication date as a quality score on its own.
@@ -181,6 +278,13 @@ function goalPhrase(input: ResearchRequest): string {
   return GOAL_PHRASES[input.goal]
 }
 
+function academicGoalPhrase(input: ResearchRequest): string {
+  if (input.goal === 'other') {
+    return compactText(input.goalDetail, 80) || ACADEMIC_GOAL_PHRASES.other
+  }
+  return ACADEMIC_GOAL_PHRASES[input.goal]
+}
+
 function add(list: string[], query: string): void {
   const cleaned = query.replace(/\s+/g, ' ').trim().slice(0, 120)
   if (cleaned.length > 8 && !list.includes(cleaned) && list.length < 8) {
@@ -206,9 +310,12 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
   const levelFocus = LEVEL_SEARCH_FOCUS[nextLevel]
   const language = requestedLanguage(input)
   const fastChanging = isFastChangingTopic(topic)
+  const academic = isAcademicTopic(topic)
   const year = new Date().getUTCFullYear()
   const formatWord = FORMAT_WORDS[input.resourcePreference]
+  const academicFormatWord = ACADEMIC_FORMAT_WORDS[input.resourcePreference]
   const goal = goalPhrase(input)
+  const academicGoal = academicGoalPhrase(input)
   const budgetWord = input.budget === 'free' ? 'free ' : ''
   const yearSuffix = fastChanging ? ` ${year}` : ''
   const completedStage = compactText(input.context?.completedStages?.[0], 50)
@@ -219,7 +326,32 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
   const youtube: string[] = []
 
   if (input.resourcePreference !== 'videos') {
-    if (isNextStage) {
+    if (academic) {
+      if (isNextStage) {
+        add(tavily, `${topic} ${level} next steps advanced lectures${language.suffix}`)
+        add(
+          tavily,
+          `${topic} ${completedConcept || completedStage || 'fundamentals'} advanced problem sets${language.suffix}`,
+        )
+        add(tavily, `${topic} advanced ${academicFormatWord}${language.suffix}${yearSuffix}`)
+      } else if (input.resourcePreference === 'documentation') {
+        add(tavily, `${topic} reference notes textbook chapter ${level}${language.suffix}`)
+        add(tavily, `${budgetWord}${topic} lecture notes and worked examples ${level}${language.suffix}`)
+        add(tavily, `${topic} textbook explanation and practice problems ${level}${language.suffix}${yearSuffix}`)
+      } else if (input.resourcePreference === 'courses') {
+        add(tavily, `${topicPart} full lecture course ${level}${language.suffix}`)
+        add(tavily, `${topic} university open course syllabus ${level}${language.suffix}`)
+        add(tavily, `${topic} structured curriculum learning path ${level}${language.suffix}${yearSuffix}`)
+      } else if (input.resourcePreference === 'articles') {
+        add(tavily, `${topicPart} explained study guide with worked examples ${level}${language.suffix}`)
+        add(tavily, `${topic} ${academicGoal} ${level}${language.suffix}`)
+        add(tavily, `${topic} reputable educational reference ${level}${language.suffix}${yearSuffix}`)
+      } else {
+        add(tavily, `${topicPart} lectures full course and lecture notes ${level}${language.suffix}`)
+        add(tavily, `${topic} university lecture notes textbook reference ${level}${language.suffix}`)
+        add(tavily, `${topic} ${academicGoal} ${level}${yearSuffix}${language.suffix}`)
+      }
+    } else if (isNextStage) {
       add(tavily, `${topic} ${level} next steps continuation${language.suffix}`)
       add(
         tavily,
@@ -248,7 +380,12 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
       if (input.duration === 'short') {
         add(tavily, `${topic} short crash course ${level}${language.suffix}`)
       } else if (input.duration === 'in-depth') {
-        add(tavily, `${topic} complete in-depth guide ${level}${language.suffix}`)
+        add(
+          tavily,
+          academic
+            ? `${topic} complete in-depth lecture series ${level}${language.suffix}`
+            : `${topic} complete in-depth guide ${level}${language.suffix}`,
+        )
       }
     }
   }
@@ -260,15 +397,34 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
         : input.duration === 'in-depth'
           ? 'complete course'
           : 'full course'
-    add(
-      youtube,
-      `${topic} ${level} ${isNextStage ? `advanced ${videoKind}` : videoKind}${language.suffix}`,
-    )
-    add(youtube, `${topic} ${goal} video tutorial ${level}${language.suffix}`)
-    add(
-      youtube,
-      `${topic} ${nextLevel === 'advanced' ? 'advanced deep dive' : `${levelFocus} project`} tutorial ${level}${language.suffix}`,
-    )
+    if (academic) {
+      const academicVideoKind =
+        input.duration === 'short'
+          ? 'crash course'
+          : input.duration === 'in-depth'
+            ? 'complete lecture series'
+            : 'full course'
+      const academicLevelWord = nextLevel === 'advanced' ? 'advanced ' : ''
+      if (isNextStage) {
+        add(youtube, `${topic} advanced ${academicVideoKind}${language.suffix}`)
+        add(youtube, `${topic} advanced lecture explained${language.suffix}`)
+        add(youtube, `${topic} advanced problems worked examples${language.suffix}`)
+      } else {
+        add(youtube, `${topic} ${level} ${academicVideoKind}${language.suffix}`)
+        add(youtube, `${topic} ${academicLevelWord}lecture explained${language.suffix}`)
+        add(youtube, `${topic} ${academicLevelWord}practice problems worked examples${language.suffix}`)
+      }
+    } else {
+      add(
+        youtube,
+        `${topic} ${level} ${isNextStage ? `advanced ${videoKind}` : videoKind}${language.suffix}`,
+      )
+      add(youtube, `${topic} ${goal} video tutorial ${level}${language.suffix}`)
+      add(
+        youtube,
+        `${topic} ${nextLevel === 'advanced' ? 'advanced deep dive' : `${levelFocus} project`} tutorial ${level}${language.suffix}`,
+      )
+    }
   }
 
   return {
@@ -277,6 +433,7 @@ export function buildQueryPlan(input: ResearchRequest): QueryPlan {
     languageName: language.name,
     relevanceLanguage: language.relevance,
     fastChanging,
+    academic,
     nextLevel,
   }
 }

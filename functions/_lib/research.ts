@@ -172,8 +172,18 @@ function selectResources(
     // itself produced the ranking while the AI service was busy.
     if (!gemini.heuristic && !modelSelected.has(candidate.id)) continue
 
-    if (!evaluation.languageMatch) continue
-    if (evaluation.formatMatch === false) continue
+    if (!evaluation.languageMatch) {
+      rejected.push(
+        `"${candidate.title}" was not confirmed to match the requested language.`,
+      )
+      continue
+    }
+    if (evaluation.formatMatch === false) {
+      rejected.push(
+        `"${candidate.title}" did not match the requested format (${request.resourcePreference}).`,
+      )
+      continue
+    }
 
     const cost = resolveCost(candidate, evaluation.cost)
     // In heuristic fallback mode, pricing is not evaluated by AI. An unknown
@@ -260,15 +270,25 @@ function selectResources(
     const breakdown = capBreakdown(rawBreakdown, caps)
     const score = computeScore(breakdown)
 
-    if (
-      evaluation.relevance < MIN_RELEVANCE ||
-      evaluation.evidence < MIN_EVIDENCE ||
-      score < MIN_MATCH_SCORE
-    ) {
-      qualityRejected += 1
-      rejected.push(
-        `"${candidate.title}" scored ${score.toFixed(1)}/10 after evidence checks, below the ${MIN_MATCH_SCORE}/10 quality floor.`,
+    const failedGates: string[] = []
+    if (evaluation.relevance < MIN_RELEVANCE) {
+      failedGates.push(
+        `relevance ${evaluation.relevance.toFixed(1)}/3 is below the ${MIN_RELEVANCE} minimum`,
       )
+    }
+    if (evaluation.evidence < MIN_EVIDENCE) {
+      failedGates.push(
+        `evidence ${evaluation.evidence.toFixed(1)}/1 is below the ${MIN_EVIDENCE} minimum`,
+      )
+    }
+    if (score < MIN_MATCH_SCORE) {
+      failedGates.push(
+        `match score ${score.toFixed(1)}/10 is below the ${MIN_MATCH_SCORE}/10 floor`,
+      )
+    }
+    if (failedGates.length > 0) {
+      qualityRejected += 1
+      rejected.push(`"${candidate.title}" was excluded: ${failedGates.join('; ')}.`)
       continue
     }
 
@@ -646,7 +666,7 @@ export async function runResearch(
   const model = readSecret(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
   const plan = buildQueryPlan(request)
 
-  const cacheKey = `research:v6:${JSON.stringify({
+  const cacheKey = `research:v7:${JSON.stringify({
     request,
     model,
   })}`

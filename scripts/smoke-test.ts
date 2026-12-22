@@ -38,7 +38,11 @@ import {
 } from '../functions/_lib/youtube'
 import { collectFieldErrors, researchRequestSchema } from '../functions/_lib/schema'
 import { runResearch } from '../functions/_lib/research'
-import { evaluateWithGemini } from '../functions/_lib/gemini'
+import {
+  DEFAULT_GEMINI_MODEL,
+  evaluateWithGemini,
+  resolveGeminiModelChain,
+} from '../functions/_lib/gemini'
 import { cacheGetJson, cachePutJson } from '../functions/_lib/cache'
 import { checkRateLimit } from '../functions/_lib/rateLimit'
 import { fetchWithTimeout } from '../functions/_lib/http'
@@ -354,7 +358,7 @@ async function main(): Promise<void> {
 
       await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: {
           ...baseRequest,
           topic: 'kinematics',
@@ -977,7 +981,22 @@ async function main(): Promise<void> {
       }),
     )
 
-  await test('Gemini 503/429 walks the model chain with header auth and structured warnings', async () => {
+  await test('Gemini tries trimmed configured model first and continues on 404, 429 and 503', async () => {
+    assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite')
+    assert.deepEqual(resolveGeminiModelChain(undefined), [
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+    ])
+    assert.deepEqual(resolveGeminiModelChain('  custom-primary-model  '), [
+      'custom-primary-model',
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+    ])
+    assert.deepEqual(resolveGeminiModelChain(' gemini-3.8-flash '), [
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+    ])
+
     const originalFetch = globalThis.fetch
     const originalWarn = console.warn
     const requestedUrls: string[] = []
@@ -1008,15 +1027,14 @@ async function main(): Promise<void> {
         calls += 1
         requestedUrls.push(url)
         apiKeys.push(new Headers(init?.headers as HeadersInit).get('x-goog-api-key'))
-        if (calls === 1) return new Response('busy', { status: 503 })
+        if (calls === 1) return new Response('model not found', { status: 404 })
         if (calls === 2) return new Response('limited', { status: 429 })
-        if (calls === 3) return new Response('busy', { status: 503 })
-        return geminiSuccess('c1')
+        return new Response('busy', { status: 503 })
       }) as typeof fetch
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'ignored-by-chain',
+        model: '  custom-primary-model  ',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1032,29 +1050,30 @@ async function main(): Promise<void> {
         deadline: Date.now() + 60_000,
       })
 
-      assert.equal(calls, 4, 'every busy response should move to the next model')
-      assert.ok(requestedUrls[0]?.includes('/models/gemini-2.5-flash-lite:generateContent'))
-      assert.ok(requestedUrls[1]?.includes('/models/gemini-2.5-flash:generateContent'))
-      assert.ok(requestedUrls[2]?.includes('/models/gemini-2.0-flash:generateContent'))
-      assert.ok(requestedUrls[3]?.includes('/models/gemini-2.0-flash-lite:generateContent'))
+      assert.equal(calls, 3, '404/429/503 should each move to the next model')
+      assert.ok(requestedUrls[0]?.includes('/models/custom-primary-model:generateContent'))
+      assert.ok(requestedUrls[1]?.includes('/models/gemini-3.5-flash-lite:generateContent'))
+      assert.ok(requestedUrls[2]?.includes('/models/gemini-3.8-flash:generateContent'))
       assert.ok(
         requestedUrls.every((url) => !url.includes('key=') && !url.includes('test-key')),
         'the API key must never appear in the URL',
       )
-      assert.deepEqual(apiKeys, ['test-key', 'test-key', 'test-key', 'test-key'])
-      assert.deepEqual(output.selectedIds, ['c1'])
+      assert.deepEqual(apiKeys, ['test-key', 'test-key', 'test-key'])
+      assert.equal(output.heuristic, true)
+      assert.ok(output.selectedIds.includes('c1'))
 
       const fallbackEvents = warnings.filter(
         (entry) => entry.event === 'gemini_model_fallback',
       )
       assert.equal(fallbackEvents.length, 3)
-      assert.equal(fallbackEvents[0]?.failedModel, 'gemini-2.5-flash-lite')
-      assert.equal(fallbackEvents[0]?.status, 503)
-      assert.equal(fallbackEvents[0]?.nextModel, 'gemini-2.5-flash')
+      assert.equal(fallbackEvents[0]?.failedModel, 'custom-primary-model')
+      assert.equal(fallbackEvents[0]?.status, 404)
+      assert.equal(fallbackEvents[0]?.nextModel, 'gemini-3.5-flash-lite')
       assert.equal(fallbackEvents[1]?.status, 429)
-      assert.equal(fallbackEvents[1]?.nextModel, 'gemini-2.0-flash')
-      assert.equal(fallbackEvents[2]?.failedModel, 'gemini-2.0-flash')
-      assert.equal(fallbackEvents[2]?.nextModel, 'gemini-2.0-flash-lite')
+      assert.equal(fallbackEvents[1]?.nextModel, 'gemini-3.8-flash')
+      assert.equal(fallbackEvents[2]?.failedModel, 'gemini-3.8-flash')
+      assert.equal(fallbackEvents[2]?.status, 503)
+      assert.equal(fallbackEvents[2]?.nextModel, null)
     } finally {
       globalThis.fetch = originalFetch
       console.warn = originalWarn
@@ -1083,7 +1102,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1127,7 +1146,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1178,7 +1197,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1223,7 +1242,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1246,10 +1265,71 @@ async function main(): Promise<void> {
     }
   })
 
-  await test('Gemini stops immediately on 400, 401 and 403 errors', async () => {
+  await test('Gemini returns a config error only when API_KEY_INVALID is explicit', async () => {
     const originalFetch = globalThis.fetch
     let calls = 0
-    let currentStatus = 401
+    let currentStatus = 400
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        calls += 1
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: currentStatus,
+              message: 'API key not valid. Please pass a valid API key.',
+              status: 'INVALID_ARGUMENT',
+              details: [{ reason: 'API_KEY_INVALID' }],
+            },
+          }),
+          { status: currentStatus, headers: { 'Content-Type': 'application/json' } },
+        )
+      }) as typeof fetch
+
+      for (const status of [400, 401, 403]) {
+        currentStatus = status
+        calls = 0
+        await assert.rejects(
+          () =>
+            evaluateWithGemini({
+              apiKey: 'wrong-key',
+              model: 'gemini-3.5-flash-lite',
+              request: baseRequest,
+              candidates: [
+                makeCandidate({
+                  id: 'c1',
+                  title: 'Python Basics',
+                  url: 'https://example.com/python-basics',
+                }),
+              ],
+              stageNumber: 1,
+              targetLevel: baseRequest.level,
+              freshnessMode: 'stable',
+              languageName: 'English',
+              deadline: Date.now() + 60_000,
+            }),
+          /API_KEY_INVALID/,
+        )
+        assert.equal(calls, 1, `API_KEY_INVALID ${status} must stop without trying another model`)
+      }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('Gemini continues to the next model on generic 400, 401 and 403 responses', async () => {
+    const originalFetch = globalThis.fetch
+    let calls = 0
+    let currentStatus = 400
 
     try {
       globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -1269,28 +1349,25 @@ async function main(): Promise<void> {
       for (const status of [400, 401, 403]) {
         currentStatus = status
         calls = 0
-        await assert.rejects(
-          () =>
-            evaluateWithGemini({
-              apiKey: 'wrong-key',
-              model: 'gemini-2.5-flash',
-              request: baseRequest,
-              candidates: [
-                makeCandidate({
-                  id: 'c1',
-                  title: 'Python Basics',
-                  url: 'https://example.com/python-basics',
-                }),
-              ],
-              stageNumber: 1,
-              targetLevel: baseRequest.level,
-              freshnessMode: 'stable',
-              languageName: 'English',
-              deadline: Date.now() + 60_000,
+        const output = await evaluateWithGemini({
+          apiKey: 'test-key',
+          model: 'gemini-3.5-flash-lite',
+          request: baseRequest,
+          candidates: [
+            makeCandidate({
+              id: 'c1',
+              title: 'Python Basics',
+              url: 'https://example.com/python-basics',
             }),
-          /key or model/i,
-        )
-        assert.equal(calls, 1, `status ${status} must stop without trying another model`)
+          ],
+          stageNumber: 1,
+          targetLevel: baseRequest.level,
+          freshnessMode: 'stable',
+          languageName: 'English',
+          deadline: Date.now() + 60_000,
+        })
+        assert.equal(calls, 2, `generic ${status} should try the next model`)
+        assert.equal(output.heuristic, true, 'exhausted models should use the heuristic fallback')
       }
     } finally {
       globalThis.fetch = originalFetch
@@ -1318,7 +1395,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1349,7 +1426,7 @@ async function main(): Promise<void> {
         deadline: Date.now() + 60_000,
       })
 
-      assert.equal(calls, 4, 'all four configured models should be attempted')
+      assert.equal(calls, 2, 'both configured fallback models should be attempted')
       assert.equal(output.heuristic, true)
       assert.ok(
         output.warnings.some((warning) => /heuristic/i.test(warning)),
@@ -1399,7 +1476,7 @@ async function main(): Promise<void> {
 
       const output = await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({
@@ -1423,7 +1500,7 @@ async function main(): Promise<void> {
         deadline: Date.now() + 60_000,
       })
 
-      assert.equal(calls, 4, 'all four configured models should be attempted')
+      assert.equal(calls, 2, 'both configured fallback models should be attempted')
       assert.equal(output.heuristic, true)
       assert.ok(output.warnings.some((warning) => /heuristic/i.test(warning)))
       assert.ok(output.selectedIds.includes('c1'), 'real candidates should still be returned')
@@ -1436,6 +1513,7 @@ async function main(): Promise<void> {
   await test('pipeline returns flagged heuristic fallback when every model is busy', async () => {
     const originalFetch = globalThis.fetch
     let geminiCalls = 0
+    const geminiUrls: string[] = []
     const json = (body: unknown): Response =>
       new Response(JSON.stringify(body), {
         status: 200,
@@ -1480,6 +1558,7 @@ async function main(): Promise<void> {
 
         if (url.includes('generativelanguage.googleapis.com')) {
           geminiCalls += 1
+          geminiUrls.push(url)
           return new Response('busy', { status: geminiCalls % 2 === 0 ? 429 : 503 })
         }
 
@@ -1499,7 +1578,9 @@ async function main(): Promise<void> {
       }
       const { response } = await runResearch(env, request, 'heuristic-pipeline-test')
 
-      assert.equal(geminiCalls, 4, 'all four models should be tried before falling back')
+      assert.equal(geminiCalls, 2, 'both default models should be tried before falling back')
+      assert.ok(geminiUrls[0]?.includes('/models/gemini-3.5-flash-lite:generateContent'))
+      assert.ok(geminiUrls[1]?.includes('/models/gemini-3.8-flash:generateContent'))
       assert.equal(response.summary.fallback, 'heuristic')
       assert.equal(response.resources.length, 2)
       assert.deepEqual(
@@ -1544,7 +1625,7 @@ async function main(): Promise<void> {
 
       await evaluateWithGemini({
         apiKey: 'test-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         request: baseRequest,
         candidates: [
           makeCandidate({

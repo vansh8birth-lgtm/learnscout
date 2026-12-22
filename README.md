@@ -196,15 +196,15 @@ You need three server-side keys. They are read only by Cloudflare Functions; non
    GEMINI_API_KEY=AIza...your-key...
    ```
 
-5. Pick a model your key can use:
+5. Optionally choose a primary model your key can use:
 
    ```
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    ```
 
-The model name is configurable because Google retires and renames models. If you see "model not found / not supported", open <https://ai.google.dev/gemini-api/docs/models> and set `GEMINI_MODEL` to a currently available Flash model.
+The primary default is `gemini-3.5-flash-lite`. If `GEMINI_MODEL` is set, that trimmed value is tried first, then LearnScout falls back to `gemini-3.5-flash-lite` and `gemini-3.8-flash`.
 
-Free-tier rate limits apply. Each Gemini request uses a 10-second timeout and walks a multi-model fallback chain (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.0-flash-lite`), switching immediately on `429`, `503`, `5xx`, network errors or timeouts, and stopping immediately on `400`, `401` or `403`. Only the top 10 ranked candidates are sent, with id, title, URL and a snippet of at most 200 characters, so the JSON response is less likely to be cut off. If every model fails, real candidates already fetched from Tavily and YouTube are returned in a clearly marked heuristic fallback instead of a blank error page.
+Free-tier rate limits apply. Each Gemini request uses a 10-second timeout and walks the model fallback chain, switching immediately to the next model on `404` (model not found), `429`, `503`, other transient failures, network errors or timeouts. A configuration error is returned only when `GEMINI_API_KEY` is missing or explicitly rejected as invalid (`API_KEY_INVALID`). Only the top 10 ranked candidates are sent, with id, title, URL and a snippet of at most 200 characters, so the JSON response is less likely to be cut off. If every model fails, real candidates already fetched from Tavily and YouTube are returned in a clearly marked heuristic fallback instead of a blank error page.
 
 ### 4.2 Tavily (web search)
 
@@ -262,7 +262,7 @@ Set locally in `.dev.vars`, and in Cloudflare for production.
 | Name | Required | Purpose |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Yes | Gemini evaluation |
-| `GEMINI_MODEL` | Recommended | Model name, e.g. `gemini-2.5-flash` |
+| `GEMINI_MODEL` | No | Optional primary model; defaults to `gemini-3.5-flash-lite` |
 | `TAVILY_API_KEY` | Yes for web resources | Web search |
 | `YOUTUBE_API_KEY` | Yes for video resources | YouTube search |
 | `RATE_LIMIT_PER_10_MIN` | No | Requests per IP per 10 minutes (default 8) |
@@ -620,7 +620,7 @@ A required key is missing or still a placeholder. Check `.dev.vars` locally, or 
 
 ### Gemini says the model is not found or unsupported
 
-`GEMINI_MODEL` is wrong or unavailable to your key. Choose a current Flash model from <https://ai.google.dev/gemini-api/docs/models>, update the value, and retry. A retired model can start failing without any code change.
+LearnScout automatically tries the next model in the fallback chain on `404`. If a configured `GEMINI_MODEL` retires, remove or update it; the default chain then starts at `gemini-3.5-flash-lite` and falls back to `gemini-3.8-flash`.
 
 ### "AI evaluation is temporarily rate-limited" (429)
 

@@ -491,14 +491,23 @@ function parseGeminiResponse(body: unknown): GeminiOutput {
   }
 }
 
-// AI model fallback chain. Each attempt targets the next model instead of
-// retrying the same overloaded endpoint.
-const GEMINI_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
+// Primary default model and ordered fallback chain. Each attempt targets the
+// next model instead of retrying the same unavailable endpoint. An explicitly
+// configured env.GEMINI_MODEL (trimmed) always runs first, then this chain.
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+export const GEMINI_FALLBACK_CHAIN = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
 ] as const
+
+/** Configured model first (when set and trimmed), then the default chain. */
+export function resolveGeminiModelChain(configuredModel?: string): string[] {
+  const primary = configuredModel?.trim()
+  const models = primary
+    ? [primary, ...GEMINI_FALLBACK_CHAIN]
+    : [...GEMINI_FALLBACK_CHAIN]
+  return [...new Set(models.filter(Boolean))]
+}
 
 // Keep each model attempt within the 6-10 second external-call budget so one
 // stalled model cannot consume the whole request deadline.
@@ -508,7 +517,7 @@ const LINK_CHECK_RESERVE_MS = 10_000
 const MIN_ATTEMPT_WINDOW_MS = 6_000
 
 const HEURISTIC_WARNING =
-  'AI evaluation was unavailable because every configured model failed or was busy (503/429). These recommendations are a heuristic fallback ranked from real search results by topic relevance and source signals; they were not evaluated by AI.'
+  'AI evaluation was unavailable because every configured model failed or was unavailable (404/429/503). These recommendations are a heuristic fallback ranked from real search results by topic relevance and source signals; they were not evaluated by AI.'
 
 function canStartAttempt(deadline: number): boolean {
   return remainingMs(deadline) - LINK_CHECK_RESERVE_MS >= MIN_ATTEMPT_WINDOW_MS
@@ -723,10 +732,11 @@ export async function evaluateWithGemini(input: {
   deadline: number
 }): Promise<GeminiOutput> {
   const { system, user } = buildPrompt(input)
-  const models = GEMINI_MODELS
+  const models = resolveGeminiModelChain(input.model)
 
   for (let attempt = 0; attempt < models.length; attempt += 1) {
-    const failedModel = models[attempt] ?? models[0]
+    const failedModel = models[attempt]
+    if (!failedModel) break
     const nextModel: string | null = models[attempt + 1] ?? null
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(failedModel)}:generateContent`
 
@@ -793,28 +803,30 @@ export async function evaluateWithGemini(input: {
     }
 
     if (!response.ok) {
-      // Credential, permission and malformed-request errors are permanent:
-      // switching models will not help, so stop immediately.
-      if (
-        response.status === 400 ||
-        response.status === 401 ||
-        response.status === 403 ||
-        response.status === 404
-      ) {
-        void response.body?.cancel()
+      // Read the error body once to distinguish an explicitly invalid API key
+      // from model-specific or transient failures. Only API_KEY_INVALID is a
+      // configuration error; everything else can try the next model.
+      let errorBody = ''
+      try {
+        errorBody = await response.text()
+      } catch {
+        errorBody = ''
+      }
+
+      if (errorBody.includes('API_KEY_INVALID')) {
         throw new AppError({
           code: 'config',
           status: 503,
           message:
-            'The AI service rejected LearnScout’s key or model. The site owner needs to check GEMINI_API_KEY and GEMINI_MODEL.',
+            'The AI service rejected LearnScout’s GEMINI_API_KEY as invalid (API_KEY_INVALID). The site owner needs to replace it with a valid key.',
           service: 'gemini',
-          logDetail: `Gemini credential/model error ${response.status}`,
+          logDetail: `Gemini rejected API key as invalid (${response.status})`,
         })
       }
 
-      // 429/503 and other transient statuses switch immediately to the next
-      // model in the chain. If none remain, degrade to real candidates.
-      void response.body?.cancel()
+      // 404 (model not found), 429, 503 and other transient/unknown responses
+      // switch immediately to the next model in the chain. If none remain,
+      // degrade to real candidates.
       logModelFallback(failedModel, response.status, nextModel)
 
       if (nextModel && canStartAttempt(input.deadline)) {

@@ -23,6 +23,7 @@ import {
 import { readSecret, type Env } from './env'
 import { AppError } from './errors'
 import {
+  DEFAULT_GEMINI_MODEL,
   evaluateWithGemini,
   type GeminiEvaluation,
   type GeminiOutput,
@@ -57,7 +58,6 @@ const QUOTA_FALLBACK_CACHE_TTL_SECONDS = 10 * 60
 // Heuristic fallback results are still real sources, but cache them briefly so
 // the next request can try the AI models again sooner.
 const HEURISTIC_CACHE_TTL_SECONDS = 2 * 60
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 // Evaluating more than this many candidates adds latency and makes a single
 // JSON response harder for Gemini to finish without truncation.
 const MAX_AI_CANDIDATES = 10

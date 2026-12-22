@@ -62,8 +62,11 @@ const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 // JSON response harder for Gemini to finish without truncation.
 const MAX_AI_CANDIDATES = 10
 // Server-side quality floor. Gemini's judgement is a signal, not the final word:
-// a resource must pass these gates even if the model selected it.
-const MIN_MATCH_SCORE = 7
+// a resource must pass these gates even if the model selected it. The overall
+// floor is intentionally forgiving so real, relevant guides scoring ~6.5/10 are
+// shown instead of returning zero results, while relevance and evidence minimums
+// still guard against weak or unverifiable material.
+const MIN_MATCH_SCORE = 5.5
 const MIN_RELEVANCE = 2
 const MIN_EVIDENCE = 0.5
 
@@ -880,6 +883,11 @@ export async function runResearch(
     freshnessNote(plan.fastChanging),
     `${filtered.length} real candidate${filtered.length === 1 ? '' : 's'} were reviewed; ${resources.length} met every hard constraint.`,
   ]
+  if (discovery.youtubeQuotaPaused && request.resourcePreference === 'videos') {
+    notes.push(
+      'Live video search was temporarily paused, so the videos-only preference was relaxed for this request and the best matching web guides were kept instead of returning no results.',
+    )
+  }
   if (gemini.heuristic) {
     notes.push(
       'Heuristic fallback: all configured AI models were unavailable or busy, so scores are based on topic relevance and source signals only — not full AI evaluation.',

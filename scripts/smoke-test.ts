@@ -2239,11 +2239,116 @@ async function main(): Promise<void> {
         response.warnings.some((warning) => warning.includes('temporarily paused')),
         'the response should include the quota banner warning',
       )
+      assert.ok(
+        response.summary.notes.some((note) => /web guides were kept/i.test(note)),
+        'the response should clearly note that the videos preference was relaxed for web guides',
+      )
       assert.ok(response.summary.servicesUsed.includes('Tavily Search'))
       assert.ok(
         !response.summary.servicesUsed.includes('YouTube Data API'),
         'YouTube should not be reported as used when quota paused it',
       )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('relevant guides scoring 6.5/10 are shown instead of returning zero results', async () => {
+    const originalFetch = globalThis.fetch
+    const topic = `Kinematics study guide floor ${Date.now()}`
+    const json = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+
+        if (url.includes('api.tavily.com')) {
+          return json({
+            results: [
+              {
+                title: 'Kinematics Study Guide',
+                url: 'https://example.org/kinematics-study-guide',
+                content:
+                  'A free kinematics study guide with clear explanations, worked examples and practice problems for beginners.',
+                score: 0.84,
+                published_date: '2024-01-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+        if (url.includes('generativelanguage.googleapis.com')) {
+          return json({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        evaluations: [
+                          {
+                            id: 'c1',
+                            relevance: 2,
+                            credibility: 1.5,
+                            coverage: 1,
+                            freshness: 1,
+                            preference: 0.5,
+                            evidence: 0.5,
+                            languageMatch: true,
+                            formatMatch: true,
+                            budgetMatch: true,
+                            cost: 'free',
+                            format: 'article',
+                            difficulty: 'beginner',
+                            teaches: 'Kinematics fundamentals with worked examples.',
+                            whySelected: 'Relevant guide with clear explanations for beginners.',
+                            bestFor: 'Beginners learning kinematics.',
+                            advantages: ['Clear examples'],
+                            limitations: ['Text-based'],
+                            prerequisites: [],
+                            scoreNote: {},
+                          },
+                        ],
+                        selectedIds: ['c1'],
+                        summary: 'One relevant guide was found.',
+                        warnings: [],
+                        roadmap: null,
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          })
+        }
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const env: Env = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        TAVILY_API_KEY: 'test-tavily-key',
+      }
+      const request: ResearchRequest = {
+        ...baseRequest,
+        topic,
+        level: 'beginner',
+        resourcePreference: 'articles',
+        resourceCount: 1,
+      }
+      const { response } = await runResearch(env, request, 'floor-6-5-test')
+
+      assert.equal(response.resources.length, 1, 'a 6.5/10 guide should not be dropped')
+      assert.equal(response.resources[0]?.url, 'https://example.org/kinematics-study-guide')
+      assert.ok((response.resources[0]?.score ?? 0) >= 6.5)
     } finally {
       globalThis.fetch = originalFetch
     }

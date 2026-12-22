@@ -199,14 +199,17 @@ export async function onRequest(context: {
     const headers = rateLimitHeaders(rate.limit, rate.remaining, rate.retryAfterSeconds)
 
     if (!rate.allowed) {
+      const waitMessage =
+        rate.reason === 'cooldown' || rate.retryAfterSeconds < 60
+          ? `Please wait ${rate.retryAfterSeconds} second${rate.retryAfterSeconds === 1 ? '' : 's'} before starting another search.`
+          : `Please wait about ${Math.ceil(rate.retryAfterSeconds / 60)} minute(s) before starting another search.`
       throw new AppError({
         code: 'rate_limited',
         status: 429,
-        message: `You have made several research requests in a short time. Please wait about ${Math.ceil(
-          rate.retryAfterSeconds / 60,
-        )} minute(s) and try again.`,
+        message: `You are searching faster than LearnScout can protect its free API quota. ${waitMessage}`,
         headers: { ...headers, 'Retry-After': String(rate.retryAfterSeconds) },
-        logDetail: 'Rate limit exceeded',
+        logDetail:
+          rate.reason === 'cooldown' ? 'Per-IP request cooldown active' : 'Rate limit exceeded',
       })
     }
 

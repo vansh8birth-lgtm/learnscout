@@ -204,7 +204,7 @@ You need three server-side keys. They are read only by Cloudflare Functions; non
 
 The model name is configurable because Google retires and renames models. If you see "model not found / not supported", open <https://ai.google.dev/gemini-api/docs/models> and set `GEMINI_MODEL` to a currently available Flash model.
 
-Free-tier rate limits apply. On larger briefs a single Gemini attempt may take up to 45 seconds. LearnScout retries transient `429`, `503` and network/timeout failures up to twice with a 1–2 second backoff while the overall 88-second request budget allows. The browser waits up to 110 seconds so it does not cancel while the server is still retrying. Only the top 10 ranked candidates are sent, with shortened excerpts and tighter output instructions, so the JSON response is less likely to be cut off. If all attempts fail, the API returns a clear rate-limit or unavailable message instead of pretending to have results.
+Free-tier rate limits apply. Each Gemini request uses a 10-second timeout and walks a multi-model fallback chain (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.0-flash-lite`), switching immediately on `429`, `503`, `5xx`, network errors or timeouts, and stopping immediately on `400`, `401` or `403`. Only the top 10 ranked candidates are sent, with id, title, URL and a snippet of at most 200 characters, so the JSON response is less likely to be cut off. If every model fails, real candidates already fetched from Tavily and YouTube are returned in a clearly marked heuristic fallback instead of a blank error page.
 
 ### 4.2 Tavily (web search)
 
@@ -266,6 +266,7 @@ Set locally in `.dev.vars`, and in Cloudflare for production.
 | `TAVILY_API_KEY` | Yes for web resources | Web search |
 | `YOUTUBE_API_KEY` | Yes for video resources | YouTube search |
 | `RATE_LIMIT_PER_10_MIN` | No | Requests per IP per 10 minutes (default 8) |
+| `RATE_LIMIT_COOLDOWN_SECONDS` | No | Minimum seconds between requests per IP (default 2) |
 | `RATE_LIMIT_SALT` | No | Salt for the IP hash; set a unique value in production |
 | `PUBLIC_SITE_URL` | No | Canonical origin used by `/robots.txt` and `/sitemap.xml` |
 
@@ -311,7 +312,7 @@ The smoke tests mock all external services and cover:
 - redirect-safe link checking (unsafe redirect hops are never requested);
 - a full mocked pipeline proving Gemini IDs map back to real Tavily/YouTube URLs and that paid candidates are excluded from a free-only brief;
 - empty-discovery responses that never claim an unused AI service was called;
-- Gemini retry behaviour: transient `503`, network timeouts and one malformed answer retry; credential errors do not.
+- Gemini fallback behaviour: `429`/`503` switch models, credential errors stop immediately, malformed answers move to the next model, and all-model failures return a flagged heuristic fallback.
 
 ### 6.2 Manual checklist
 
@@ -497,6 +498,7 @@ npm run deploy
    RATE_LIMIT_SALT   (optional)
    PUBLIC_SITE_URL   (optional)
    RATE_LIMIT_PER_10_MIN (optional)
+   RATE_LIMIT_COOLDOWN_SECONDS (optional)
    ```
 
 8. Trigger a new deployment (for example, push a commit or use **Retry deployment**) so the secrets are available.
@@ -580,7 +582,7 @@ Indexing is controlled by Google and is not guaranteed or immediate. Results and
 - **Research briefs** are sent to LearnScout's server. The server sends search queries to Tavily and YouTube, and candidate metadata to Google Gemini. These providers process data under their own terms.
 - **No advertising trackers** and no third-party analytics by default.
 - **Rate limiting** uses a salted one-way hash of the IP address; the raw IP is not stored by the app.
-- **Research responses** are cached in Cloudflare's Cache API for up to 15 minutes to reduce provider usage.
+- **Research responses** are cached in Cloudflare's Cache API for up to 6 hours per normalized query to reduce provider usage. Degraded (heuristic/quota-fallback) responses use shorter cache lifetimes so recovery is detected sooner.
 - **In your browser:**
   - draft form values → `localStorage` (`learnscout:draft:v1`)
   - current research → `sessionStorage` (`learnscout:session:v1`)

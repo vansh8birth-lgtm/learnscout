@@ -40,6 +40,8 @@ import { collectFieldErrors, researchRequestSchema } from '../functions/_lib/sch
 import { runResearch } from '../functions/_lib/research'
 import { evaluateWithGemini } from '../functions/_lib/gemini'
 import { cacheGetJson, cachePutJson } from '../functions/_lib/cache'
+import { checkRateLimit } from '../functions/_lib/rateLimit'
+import { fetchWithTimeout } from '../functions/_lib/http'
 import type { Env } from '../functions/_lib/env'
 import { buildNextStageContext, historyFromResult } from '../src/utils/nextStage'
 import { scoreFromBreakdown, isScoreConsistent } from '../src/utils/scoring'
@@ -1031,10 +1033,10 @@ async function main(): Promise<void> {
       })
 
       assert.equal(calls, 4, 'every busy response should move to the next model')
-      assert.ok(requestedUrls[0]?.includes('/models/gemini-3.5-flash-lite:generateContent'))
-      assert.ok(requestedUrls[1]?.includes('/models/gemini-3.1-flash-lite:generateContent'))
-      assert.ok(requestedUrls[2]?.includes('/models/gemini-3.6-flash:generateContent'))
-      assert.ok(requestedUrls[3]?.includes('/models/gemma-4-31b-it:generateContent'))
+      assert.ok(requestedUrls[0]?.includes('/models/gemini-2.5-flash-lite:generateContent'))
+      assert.ok(requestedUrls[1]?.includes('/models/gemini-2.5-flash:generateContent'))
+      assert.ok(requestedUrls[2]?.includes('/models/gemini-2.0-flash:generateContent'))
+      assert.ok(requestedUrls[3]?.includes('/models/gemini-2.0-flash-lite:generateContent'))
       assert.ok(
         requestedUrls.every((url) => !url.includes('key=') && !url.includes('test-key')),
         'the API key must never appear in the URL',
@@ -1046,13 +1048,13 @@ async function main(): Promise<void> {
         (entry) => entry.event === 'gemini_model_fallback',
       )
       assert.equal(fallbackEvents.length, 3)
-      assert.equal(fallbackEvents[0]?.failedModel, 'gemini-3.5-flash-lite')
+      assert.equal(fallbackEvents[0]?.failedModel, 'gemini-2.5-flash-lite')
       assert.equal(fallbackEvents[0]?.status, 503)
-      assert.equal(fallbackEvents[0]?.nextModel, 'gemini-3.1-flash-lite')
+      assert.equal(fallbackEvents[0]?.nextModel, 'gemini-2.5-flash')
       assert.equal(fallbackEvents[1]?.status, 429)
-      assert.equal(fallbackEvents[1]?.nextModel, 'gemini-3.6-flash')
-      assert.equal(fallbackEvents[2]?.failedModel, 'gemini-3.6-flash')
-      assert.equal(fallbackEvents[2]?.nextModel, 'gemma-4-31b-it')
+      assert.equal(fallbackEvents[1]?.nextModel, 'gemini-2.0-flash')
+      assert.equal(fallbackEvents[2]?.failedModel, 'gemini-2.0-flash')
+      assert.equal(fallbackEvents[2]?.nextModel, 'gemini-2.0-flash-lite')
     } finally {
       globalThis.fetch = originalFetch
       console.warn = originalWarn
@@ -1371,6 +1373,61 @@ async function main(): Promise<void> {
         assert.ok(stage.practice.length > 0)
       }
       assert.ok(selectedIds.every((id) => id === 'c1' || id === 'c2'))
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('all models timing out or unreachable still returns a flagged heuristic fallback', async () => {
+    const originalFetch = globalThis.fetch
+    let calls = 0
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('generativelanguage.googleapis.com')) {
+          return new Response(null, { status: 200 })
+        }
+        calls += 1
+        throw new DOMException('aborted', 'AbortError')
+      }) as typeof fetch
+
+      const output = await evaluateWithGemini({
+        apiKey: 'test-key',
+        model: 'gemini-2.5-flash',
+        request: baseRequest,
+        candidates: [
+          makeCandidate({
+            id: 'c1',
+            title: 'Python Programming Fundamentals',
+            url: 'https://example.com/python-fundamentals',
+            snippet:
+              'A complete free guide to Python fundamentals with variables, loops, functions and exercises for beginners.',
+          }),
+          makeCandidate({
+            id: 'bad',
+            title: 'Unsafe JavaScript link',
+            url: 'javascript:alert(1)',
+            snippet: 'This candidate uses an unsafe javascript URL and must never be returned.',
+          }),
+        ],
+        stageNumber: 1,
+        targetLevel: baseRequest.level,
+        freshnessMode: 'stable',
+        languageName: 'English',
+        deadline: Date.now() + 60_000,
+      })
+
+      assert.equal(calls, 4, 'all four configured models should be attempted')
+      assert.equal(output.heuristic, true)
+      assert.ok(output.warnings.some((warning) => /heuristic/i.test(warning)))
+      assert.ok(output.selectedIds.includes('c1'), 'real candidates should still be returned')
+      assert.ok(!output.selectedIds.includes('bad'), 'unsafe URLs must be rejected')
     } finally {
       globalThis.fetch = originalFetch
     }
@@ -1992,6 +2049,68 @@ async function main(): Promise<void> {
     }
   })
 
+  await test('YouTube 5xx and timeout responses pause search instead of failing', async () => {
+    const originalFetch = globalThis.fetch
+    const originalWarn = console.warn
+    const warnings: Array<Record<string, unknown>> = []
+    const both = Date.now()
+
+    console.warn = (...args: unknown[]) => {
+      try {
+        warnings.push(JSON.parse(String(args[0])) as Record<string, unknown>)
+      } catch {
+        // Ignore unrelated warnings.
+      }
+    }
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (!url.includes('youtube/v3/search')) return new Response(null, { status: 200 })
+        const query = new URL(url).searchParams.get('q') ?? ''
+        if (query.includes('timeout')) {
+          throw new DOMException('aborted', 'AbortError')
+        }
+        return new Response('service unavailable', { status: 503 })
+      }) as typeof fetch
+
+      const serverError = await searchYouTubeQueries(
+        [`kinematics service 503 ${both}`],
+        'test-key',
+        Date.now() + 60_000,
+        null,
+      )
+      const timedOut = await searchYouTubeQueries(
+        [`kinematics timeout ${both}`],
+        'test-key',
+        Date.now() + 60_000,
+        null,
+      )
+
+      for (const discovery of [serverError, timedOut]) {
+        assert.equal(discovery.quotaPaused, true)
+        assert.equal(discovery.searchCalls, 1)
+        assert.equal(discovery.results.length, 0)
+        assert.ok(
+          discovery.warnings.some((warning) => warning.includes('temporarily paused')),
+          'transient failures should include the paused notice',
+        )
+      }
+      assert.ok(
+        warnings.some((warning) => warning.event === 'youtube_service_fallback'),
+        'transient YouTube failures should be logged',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+      console.warn = originalWarn
+    }
+  })
+
   await test('videos-only research degrades to web results when YouTube quota is exhausted', async () => {
     const originalFetch = globalThis.fetch
     const topic = `kinematics quota fallback ${Date.now()}`
@@ -2206,6 +2325,181 @@ async function main(): Promise<void> {
     assert.ok(candidate, 'a valid web result should map to a candidate')
     assert.ok((candidate?.snippet.length ?? 0) > 1000, 'excerpt should not be aggressively truncated')
     assert.ok((candidate?.snippet.length ?? 0) <= 1500, 'excerpt must stay within 1,500 characters')
+  })
+
+  await test('final research response is cached per normalized query with zero repeated provider calls', async () => {
+    const originalFetch = globalThis.fetch
+    const uniqueTopic = `Normalized Cache Topic ${Date.now()}`
+    const json = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    let firstCalls = 0
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        firstCalls += 1
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+
+        if (url.includes('api.tavily.com')) {
+          return json({
+            results: [
+              {
+                title: 'Normalized Cache Topic Guide',
+                url: 'https://example.com/normalized-cache-guide',
+                content:
+                  'A complete free guide with worked examples, clear explanations and exercises for beginners.',
+                score: 0.9,
+                published_date: '2024-01-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+        if (url.includes('generativelanguage.googleapis.com')) {
+          return json({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        evaluations: [
+                          {
+                            id: 'c1',
+                            relevance: 3,
+                            credibility: 2,
+                            coverage: 2,
+                            freshness: 1,
+                            preference: 1,
+                            evidence: 1,
+                            languageMatch: true,
+                            formatMatch: true,
+                            budgetMatch: true,
+                            cost: 'free',
+                            format: 'article',
+                            difficulty: 'beginner',
+                            teaches: 'Core topic fundamentals with worked examples.',
+                            whySelected: 'Matches the topic, level and free budget.',
+                            bestFor: 'Beginners learning the topic.',
+                            advantages: ['Clear explanations'],
+                            limitations: ['Text-based'],
+                            prerequisites: [],
+                            scoreNote: {},
+                          },
+                        ],
+                        selectedIds: ['c1'],
+                        summary: 'One suitable resource was found.',
+                        warnings: [],
+                        roadmap: null,
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          })
+        }
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const env: Env = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        TAVILY_API_KEY: 'test-tavily-key',
+      }
+      const request: ResearchRequest = {
+        ...baseRequest,
+        topic: uniqueTopic,
+        level: 'beginner',
+        resourcePreference: 'articles',
+        resourceCount: 1,
+      }
+      const first = await runResearch(env, request, 'cache-normalized-1')
+      assert.equal(first.cached, false)
+      assert.equal(first.response.resources.length, 1)
+      assert.ok(firstCalls > 0)
+
+      let secondCalls = 0
+      globalThis.fetch = (async () => {
+        secondCalls += 1
+        throw new Error('a cache hit must not call any provider')
+      }) as typeof fetch
+
+      const second = await runResearch(
+        env,
+        { ...request, topic: `  ${uniqueTopic.toUpperCase()}   ` },
+        'cache-normalized-2',
+      )
+      assert.equal(second.cached, true, 'same normalized query should hit the response cache')
+      assert.equal(secondCalls, 0, 'cached responses must make zero external calls')
+      assert.equal(second.response.resources.length, 1)
+      assert.equal(
+        second.response.resources[0]?.url,
+        'https://example.com/normalized-cache-guide',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('rate limiter enforces a per-IP cooldown and request window', async () => {
+    const env: Env = {
+      RATE_LIMIT_PER_10_MIN: '1',
+      RATE_LIMIT_COOLDOWN_SECONDS: '1',
+      RATE_LIMIT_SALT: `rate-test-${Date.now()}`,
+    }
+    const request = new Request('https://learnscout.test/api/recommend', {
+      method: 'POST',
+      headers: { 'CF-Connecting-IP': `203.0.113.${Math.floor(Math.random() * 200) + 1}` },
+    })
+
+    const first = await checkRateLimit(env, request)
+    assert.equal(first.allowed, true)
+
+    const immediate = await checkRateLimit(env, request)
+    assert.equal(immediate.allowed, false)
+    assert.equal(immediate.reason, 'cooldown')
+    assert.ok(immediate.retryAfterSeconds >= 1)
+
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+
+    const overLimit = await checkRateLimit(env, request)
+    assert.equal(overLimit.allowed, false)
+    assert.equal(overLimit.reason, 'limit')
+  })
+
+  await test('fetchWithTimeout aborts a stalled external request', async () => {
+    const originalFetch = globalThis.fetch
+    let aborted = false
+
+    try {
+      globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            aborted = true
+            reject(new DOMException('aborted', 'AbortError'))
+          })
+        })) as typeof fetch
+
+      await assert.rejects(
+        () =>
+          fetchWithTimeout(
+            'https://example.com/slow',
+            {},
+            { timeoutMs: 500, deadline: Date.now() + 5000, label: 'Slow fetch' },
+          ),
+        /timed out/i,
+      )
+      assert.equal(aborted, true, 'the AbortController should cancel the stalled fetch')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   await test('in-memory cache serves identical searches without another provider call', async () => {

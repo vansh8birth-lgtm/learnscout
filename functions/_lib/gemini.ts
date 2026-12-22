@@ -494,19 +494,21 @@ function parseGeminiResponse(body: unknown): GeminiOutput {
 // AI model fallback chain. Each attempt targets the next model instead of
 // retrying the same overloaded endpoint.
 const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.6-flash',
-  'gemma-4-31b-it',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
 ] as const
 
-const GEMINI_ATTEMPT_TIMEOUT_MS = 45_000
+// Keep each model attempt within the 6-10 second external-call budget so one
+// stalled model cannot consume the whole request deadline.
+const GEMINI_ATTEMPT_TIMEOUT_MS = 10_000
 // Link verification and response assembly need a slice of the overall budget.
 const LINK_CHECK_RESERVE_MS = 10_000
 const MIN_ATTEMPT_WINDOW_MS = 6_000
 
 const HEURISTIC_WARNING =
-  'AI evaluation was unavailable because every configured model was busy (503/429). These recommendations are a heuristic fallback ranked from real search results by topic relevance and source signals; they were not evaluated by AI.'
+  'AI evaluation was unavailable because every configured model failed or was busy (503/429). These recommendations are a heuristic fallback ranked from real search results by topic relevance and source signals; they were not evaluated by AI.'
 
 function canStartAttempt(deadline: number): boolean {
   return remainingMs(deadline) - LINK_CHECK_RESERVE_MS >= MIN_ATTEMPT_WINDOW_MS
@@ -723,10 +725,6 @@ export async function evaluateWithGemini(input: {
   const { system, user } = buildPrompt(input)
   const models = GEMINI_MODELS
 
-  let lastStatus = 0
-  let invalidOutputRetries = 0
-  let lastFailureWasBusy = false
-
   for (let attempt = 0; attempt < models.length; attempt += 1) {
     const failedModel = models[attempt] ?? models[0]
     const nextModel: string | null = models[attempt + 1] ?? null
@@ -738,20 +736,17 @@ export async function evaluateWithGemini(input: {
     )
 
     if (attemptWindow < MIN_ATTEMPT_WINDOW_MS) {
-      // Deadline guard: never start an attempt without enough time. If earlier
-      // models were merely busy, degrade to the real-candidate heuristic instead
-      // of showing a blank error screen.
-      if (attempt > 0 && lastFailureWasBusy) {
-        return buildHeuristicOutput(input)
-      }
-      throw new AppError({
-        code: 'timeout',
-        status: 504,
-        message:
-          'The research ran out of time before the AI evaluation could finish. Please try again.',
-        service: 'gemini',
-        logDetail: `Not enough time left for Gemini attempt ${attempt + 1}`,
-      })
+      // Deadline guard: never start an attempt without enough time. Real
+      // candidates were already fetched, so degrade to the flagged heuristic
+      // instead of showing a blank error page.
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          event: 'gemini_deadline_fallback',
+          attempt: attempt + 1,
+        }),
+      )
+      return buildHeuristicOutput(input)
     }
 
     let response: Response
@@ -789,32 +784,13 @@ export async function evaluateWithGemini(input: {
       )
     } catch (error) {
       const timedOut = errorName(error) === 'FetchTimeoutError'
-      lastFailureWasBusy = false
       logModelFallback(failedModel, timedOut ? 'timeout' : 'network', nextModel)
 
       if (nextModel && canStartAttempt(input.deadline)) {
         continue
       }
-
-      if (timedOut) {
-        throw new AppError({
-          code: 'ai_unavailable',
-          status: 504,
-          message: 'The AI evaluation timed out. Please try again — a narrower topic can help.',
-          service: 'gemini',
-          logDetail: `Gemini request timed out after ${attempt + 1} attempt(s)`,
-        })
-      }
-      throw new AppError({
-        code: 'ai_unavailable',
-        status: 502,
-        message: 'The AI evaluation service could not be reached. Please try again shortly.',
-        service: 'gemini',
-        logDetail: `Gemini network failure after ${attempt + 1} attempt(s)`,
-      })
+      return buildHeuristicOutput(input)
     }
-
-    lastStatus = response.status
 
     if (!response.ok) {
       // Credential, permission and malformed-request errors are permanent:
@@ -825,6 +801,7 @@ export async function evaluateWithGemini(input: {
         response.status === 403 ||
         response.status === 404
       ) {
+        void response.body?.cancel()
         throw new AppError({
           code: 'config',
           status: 503,
@@ -835,64 +812,38 @@ export async function evaluateWithGemini(input: {
         })
       }
 
-      // Overload and rate-limit responses switch immediately to the next model
-      // in the chain. Server-side 5xx errors follow the same path.
-      const busyStatus =
-        response.status === 503 || response.status === 429 || response.status >= 500
-      if (busyStatus) {
-        void response.body?.cancel()
-        lastFailureWasBusy = true
-        logModelFallback(failedModel, response.status, nextModel)
+      // 429/503 and other transient statuses switch immediately to the next
+      // model in the chain. If none remain, degrade to real candidates.
+      void response.body?.cancel()
+      logModelFallback(failedModel, response.status, nextModel)
 
-        if (nextModel && canStartAttempt(input.deadline)) {
-          continue
-        }
-        return buildHeuristicOutput(input)
+      if (nextModel && canStartAttempt(input.deadline)) {
+        continue
       }
-
-      throw new AppError({
-        code: response.status === 429 ? 'rate_limited' : 'ai_unavailable',
-        status: 503,
-        message:
-          response.status === 429
-            ? 'The AI evaluation service is temporarily rate-limited. Please wait a moment and try again.'
-            : 'The AI evaluation service is temporarily unavailable. Please try again.',
-        service: 'gemini',
-        logDetail: `Gemini responded with status ${response.status} after ${attempt + 1} attempt(s)`,
-      })
+      return buildHeuristicOutput(input)
     }
 
     const body = await readJsonSafely(response)
     try {
       return parseGeminiResponse(body)
     } catch (error) {
-      lastFailureWasBusy = false
-      // A malformed, empty or truncated answer can try the next model once
-      // while the budget allows. Prompt blocks are not retried.
+      // A malformed, empty, truncated or blocked answer moves to the next
+      // model while the budget allows. If every model fails, the real
+      // candidates are still returned through the heuristic fallback.
+      logModelFallback(failedModel, 'invalid_output', nextModel)
+
       if (
         error instanceof GeminiOutputError &&
-        error.retryable &&
-        invalidOutputRetries < 1 &&
-        attempt < models.length - 1 &&
-        canStartAttempt(input.deadline)
+        !error.retryable
       ) {
-        invalidOutputRetries += 1
-        logModelFallback(failedModel, 'invalid_output', nextModel)
+        return buildHeuristicOutput(input)
+      }
+      if (nextModel && canStartAttempt(input.deadline)) {
         continue
       }
-      throw error
+      return buildHeuristicOutput(input)
     }
   }
 
-  if (lastFailureWasBusy) {
-    return buildHeuristicOutput(input)
-  }
-
-  throw new AppError({
-    code: 'ai_unavailable',
-    status: 503,
-    message: 'The AI evaluation service is temporarily unavailable. Please try again.',
-    service: 'gemini',
-    logDetail: `Gemini failed after retry. Last status ${lastStatus}`,
-  })
+  return buildHeuristicOutput(input)
 }

@@ -29,7 +29,8 @@ export async function searchTavily(
   deadline: number,
   maxResults = 7,
 ): Promise<TavilyResult[]> {
-  const cacheKey = `tavily:v4:${maxResults}:${query.toLowerCase()}`
+  const normalizedQuery = query.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+  const cacheKey = `tavily:v4:${maxResults}:${normalizedQuery}`
   const cached = await cacheGetJson<TavilyResult[]>(cacheKey)
   if (cached) return cached
 
@@ -55,7 +56,7 @@ export async function searchTavily(
           exclude_domains: [],
         }),
       },
-      { timeoutMs: 11_000, deadline, label: 'Tavily search' },
+      { timeoutMs: 10_000, deadline, label: 'Tavily search' },
     )
   } catch (error) {
     if (error instanceof Error && error.name === 'FetchTimeoutError') {

@@ -36,7 +36,7 @@ export interface YouTubeDiscovery {
     lowTraction: number
   }
   fallbackUsed: boolean
-  /** True when YouTube quota/rate limiting paused live search for this query. */
+  /** True when YouTube quota or a transient failure paused live search. */
   quotaPaused: boolean
   /** Number of search.list calls made by this invocation (cache hits report 0). */
   searchCalls: number
@@ -112,6 +112,15 @@ const MAX_QUERIES = 1
 const MAX_SEARCH_RESULTS_PER_QUERY = 10
 const QUOTA_PAUSED_WARNING =
   'Live YouTube search is temporarily paused until the daily API quota resets. Showing web learning resources instead.'
+const SERVICE_PAUSED_WARNING =
+  'Live YouTube search is temporarily paused because the video service is unavailable. Showing web learning resources instead.'
+
+function isPausableYouTubeError(error: unknown): error is AppError {
+  return (
+    error instanceof AppError &&
+    (error.quotaExceeded || error.code === 'video_unavailable')
+  )
+}
 
 /**
  * Conservative, transparent channel heuristics. YouTube Data API v3 does not
@@ -560,17 +569,22 @@ export async function searchYouTubeQueries(
     return { ...cached, searchCalls: 0 }
   }
 
-  const pausedDiscovery = async (): Promise<YouTubeDiscovery> => {
+  const pausedDiscovery = async (
+    warning: string,
+    event: string,
+    detail: string,
+  ): Promise<YouTubeDiscovery> => {
     console.warn(
       JSON.stringify({
         level: 'warn',
-        event: 'youtube_quota_fallback',
+        event,
         query: query.slice(0, 120),
+        detail: detail.slice(0, 200),
       }),
     )
     const discovery: YouTubeDiscovery = {
       ...empty,
-      warnings: [QUOTA_PAUSED_WARNING],
+      warnings: [warning],
       quotaPaused: true,
       searchCalls: 1,
     }
@@ -584,7 +598,13 @@ export async function searchYouTubeQueries(
     // query variant in parallel. The first planned query is the primary intent.
     page = await fetchSearchPage(query, 'relevance', apiKey, deadline, relevanceLanguage)
   } catch (error) {
-    if (error instanceof AppError && error.quotaExceeded) return pausedDiscovery()
+    if (isPausableYouTubeError(error)) {
+      return pausedDiscovery(
+        error.quotaExceeded ? QUOTA_PAUSED_WARNING : SERVICE_PAUSED_WARNING,
+        error.quotaExceeded ? 'youtube_quota_fallback' : 'youtube_service_fallback',
+        error.logDetail ?? error.message,
+      )
+    }
     throw error
   }
 
@@ -615,9 +635,15 @@ export async function searchYouTubeQueries(
       deadline,
     )
   } catch (error) {
-    // Quota can also be exhausted between search.list and videos.list. Discard
+    // Quota or an outage can hit between search.list and videos.list. Discard
     // the unverified search page and fall back to web results rather than fail.
-    if (error instanceof AppError && error.quotaExceeded) return pausedDiscovery()
+    if (isPausableYouTubeError(error)) {
+      return pausedDiscovery(
+        error.quotaExceeded ? QUOTA_PAUSED_WARNING : SERVICE_PAUSED_WARNING,
+        error.quotaExceeded ? 'youtube_quota_fallback' : 'youtube_service_fallback',
+        error.logDetail ?? error.message,
+      )
+    }
     throw error
   }
 

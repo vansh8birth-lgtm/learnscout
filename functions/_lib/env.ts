@@ -10,6 +10,7 @@ export interface Env {
   TAVILY_API_KEY?: string
   YOUTUBE_API_KEY?: string
   RATE_LIMIT_PER_10_MIN?: string
+  RATE_LIMIT_COOLDOWN_SECONDS?: string
   RATE_LIMIT_SALT?: string
   /** Canonical public origin, used by robots.txt and sitemap.xml. */
   PUBLIC_SITE_URL?: string

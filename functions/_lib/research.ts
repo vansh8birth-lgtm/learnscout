@@ -43,15 +43,16 @@ import {
 import { searchTavily } from './tavily'
 import { searchYouTubeQueries, type YouTubeDiscovery } from './youtube'
 import { isKnownFreeHost, isSafePublicUrl } from './url'
-import { remainingMs } from './utils'
 
 // Cloudflare returns a 524 once a request runs close to 100 seconds, so the
 // whole pipeline (search + AI evaluation + link checks) stays under that ceiling.
 const REQUEST_BUDGET_MS = 88_000
-const CACHE_TTL_SECONDS = 15 * 60
+// Popular normalized queries are served from cache for six hours with zero
+// provider calls. Degraded responses use shorter TTLs so recovery is faster.
+const CACHE_TTL_SECONDS = 6 * 60 * 60
 const EMPTY_CACHE_TTL_SECONDS = 5 * 60
-// Keep quota-fallback responses brief so live video search is retried after the
-// provider quota resets instead of being hidden behind a long research cache.
+// Keep quota/transient-video fallback responses brief so live video search is
+// retried after the provider recovers instead of being hidden for six hours.
 const QUOTA_FALLBACK_CACHE_TTL_SECONDS = 10 * 60
 // Heuristic fallback results are still real sources, but cache them briefly so
 // the next request can try the AI models again sooner.
@@ -71,8 +72,53 @@ interface Discovery {
   servicesUsed: string[]
   queryCount: number
   providerWarnings: string[]
-  /** True when YouTube quota paused live video search for this request. */
+  /** True when YouTube quota or a transient failure paused live video search. */
   youtubeQuotaPaused: boolean
+}
+
+function normalizeCacheText(value: string | undefined): string {
+  return (value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+function normalizeCacheList(values: string[] | undefined): string[] {
+  return (values ?? [])
+    .map((value) => normalizeCacheText(value))
+    .filter(Boolean)
+    .sort()
+}
+
+/**
+ * Stable cache key for the final API response. Topic casing/whitespace and
+ * list ordering do not create duplicate cache entries, while every option that
+ * changes recommendations remains part of the key.
+ */
+function researchCacheKey(request: ResearchRequest, model: string): string {
+  const context = request.context
+  const canonical = {
+    topic: normalizeCacheText(request.topic),
+    level: request.level,
+    goal: request.goal,
+    goalDetail: normalizeCacheText(request.goalDetail),
+    resourcePreference: request.resourcePreference,
+    budget: request.budget,
+    language: request.language,
+    otherLanguage: normalizeCacheText(request.otherLanguage),
+    resourceCount: request.resourceCount,
+    duration: request.duration,
+    additionalInfo: normalizeCacheText(request.additionalInfo),
+    mode: request.mode ?? 'initial',
+    context: context
+      ? {
+          completedStages: normalizeCacheList(context.completedStages),
+          completedConcepts: normalizeCacheList(context.completedConcepts),
+          previousResourceUrls: normalizeCacheList(context.previousResourceUrls),
+          previousResourceTitles: normalizeCacheList(context.previousResourceTitles),
+          stageNumber: context.stageNumber,
+        }
+      : null,
+    model: normalizeCacheText(model),
+  }
+  return `research:v8:${JSON.stringify(canonical)}`
 }
 
 interface RankedSelection {
@@ -704,10 +750,7 @@ export async function runResearch(
   const model = readSecret(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
   const plan = buildQueryPlan(request)
 
-  const cacheKey = `research:v7:${JSON.stringify({
-    request,
-    model,
-  })}`
+  const cacheKey = researchCacheKey(request, model)
   const cached = await cacheGetJson<ResearchResponse>(cacheKey)
   if (cached) {
     return { response: cached, cached: true }
@@ -783,15 +826,6 @@ export async function runResearch(
     return { response, cached: false }
   }
 
-  if (remainingMs(deadline) < 8000) {
-    throw new AppError({
-      code: 'timeout',
-      status: 504,
-      message: 'Search took too long, so the AI evaluation could not run. Please try again.',
-      logDetail: 'Deadline exhausted before Gemini evaluation',
-    })
-  }
-
   const gemini = await evaluateWithGemini({
     apiKey: geminiKey,
     model,
@@ -848,7 +882,7 @@ export async function runResearch(
   ]
   if (gemini.heuristic) {
     notes.push(
-      'Heuristic fallback: all configured AI models were busy, so scores are based on topic relevance and source signals only — not full AI evaluation.',
+      'Heuristic fallback: all configured AI models were unavailable or busy, so scores are based on topic relevance and source signals only — not full AI evaluation.',
     )
   }
   if (gemini.summary) notes.push(gemini.summary)

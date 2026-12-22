@@ -28,6 +28,10 @@ YOUTUBE_API_KEY=your-youtube-api-key
 # Leave unset to use the default (8).
 # RATE_LIMIT_PER_10_MIN=8
 
+# Optional: minimum seconds between two research requests from one visitor.
+# Leave unset to use the default (2).
+# RATE_LIMIT_COOLDOWN_SECONDS=2
+
 # Optional: salt mixed into the one-way IP hash used for rate limiting.
 # Any random string works. Set a unique value in production.
 # RATE_LIMIT_SALT=replace-with-a-random-string

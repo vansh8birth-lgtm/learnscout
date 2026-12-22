@@ -11,15 +11,15 @@ const TRUST_POINTS: Array<{ icon: LucideIcon; label: string }> = [
 function RoadmapGraphic(): React.JSX.Element {
   return (
     <aside
-      className="card relative overflow-hidden bg-surface/85 p-5 backdrop-blur-sm sm:p-6"
+      className="card relative overflow-hidden bg-surface/95 p-5 sm:p-6"
       aria-label="Roadmap preview and quality score"
     >
       <div
-        className="pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full bg-brand/10 blur-3xl"
+        className="bg-orb-brand pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-violet/10 blur-3xl"
+        className="bg-orb-violet pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full"
         aria-hidden="true"
       />
 
@@ -83,7 +83,6 @@ function RoadmapGraphic(): React.JSX.Element {
             stroke="url(#hero-path-gradient)"
             strokeWidth="3.2"
             strokeLinecap="round"
-            className="animate-dash"
           />
 
           <g
@@ -241,13 +240,13 @@ export function Hero(): React.JSX.Element {
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[min(46rem,92vw)] -translate-x-1/2 rounded-full bg-brand/10 blur-3xl"
+        className="bg-orb-brand pointer-events-none absolute -top-24 left-1/2 h-72 w-[min(46rem,92vw)] -translate-x-1/2 rounded-full"
         aria-hidden="true"
       />
 
       <div className="container-page relative pt-9 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/75 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)] backdrop-blur">
+          <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Verified resources + structured learning roadmaps
           </p>
@@ -277,7 +276,7 @@ export function Hero(): React.JSX.Element {
               return (
                 <span
                   key={point.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line/90 bg-surface/80 px-3 py-1.5 text-[11.5px] font-semibold text-ink-soft shadow-[0_6px_16px_-14px_rgba(30,27,75,0.45)] backdrop-blur"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line/90 bg-surface/90 px-3 py-1.5 text-[11.5px] font-semibold text-ink-soft shadow-[0_6px_16px_-14px_rgba(30,27,75,0.45)]"
                 >
                   <Icon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                   {point.label}
@@ -300,7 +299,7 @@ export function Hero(): React.JSX.Element {
             className="animate-fade-up order-1 min-w-0 scroll-mt-28 lg:order-2"
             style={{ animationDelay: '220ms' }}
           >
-            <div className="relative rounded-[24px] border border-line/90 bg-surface/90 p-4 shadow-lift backdrop-blur-sm sm:p-5 lg:p-7">
+            <div className="relative rounded-[24px] border border-line/90 bg-surface/95 p-4 shadow-lift sm:p-5 lg:p-7">
               <div
                 className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-brand/70 to-transparent"
                 aria-hidden="true"

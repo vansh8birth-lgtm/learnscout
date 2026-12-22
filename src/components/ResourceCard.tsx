@@ -113,10 +113,11 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
             src={resource.thumbnailUrl ?? ''}
             alt=""
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover transition duration-500 hover:scale-[1.02]"
+            className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
           />
-          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur">
+          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1 text-[10.5px] font-semibold text-white">
             <Clock className="h-3 w-3" aria-hidden="true" />
             {duration ?? 'Video'}
           </span>
@@ -144,7 +145,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
                 href={resource.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="decoration-brand/30 underline-offset-4 transition hover:text-brand-ink hover:underline"
+                className="decoration-brand/30 underline-offset-4 transition-colors hover:text-brand-ink hover:underline"
               >
                 {resource.title}
               </a>
@@ -319,7 +320,7 @@ export function ResourceCard({ resource, index = 0 }: ResourceCardProps): React.
               Score breakdown · {resource.score.toFixed(1)}/10
             </span>
             <ChevronDown
-              className="h-3.5 w-3.5 text-muted transition group-open:rotate-180"
+              className="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180"
               aria-hidden="true"
             />
           </summary>

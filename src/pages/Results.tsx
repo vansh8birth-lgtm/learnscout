@@ -91,7 +91,7 @@ function RequestSummary({ response }: { response: ResearchResponse }): React.JSX
         return (
           <div
             key={stat.label}
-            className="rounded-2xl border border-line bg-surface p-3.5 shadow-[0_10px_26px_-24px_rgba(30,27,75,0.4)] transition duration-200 hover:-translate-y-0.5 hover:border-brand/25"
+            className="rounded-2xl border border-line bg-surface p-3.5 shadow-[0_10px_26px_-24px_rgba(30,27,75,0.4)] transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand/25"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-linear-to-br from-brand-soft to-violet-soft text-brand-ink">
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -308,7 +308,7 @@ export default function Results(): React.JSX.Element {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted transition hover:text-ink"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-ink"
           >
             <ArrowRight className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
             Back to LearnScout
@@ -421,7 +421,7 @@ export default function Results(): React.JSX.Element {
                 <Gauge className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                 Research notes and limitations
               </span>
-              <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <ul className="accordion-body space-y-1.5 border-t border-line px-4 py-3">
               {allNotes.map((note) => (
@@ -464,7 +464,7 @@ export default function Results(): React.JSX.Element {
                       <Gauge className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                       How the score works
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" aria-hidden="true" />
+                    <ChevronDown className="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
                   </summary>
                   <div className="accordion-body border-t border-line px-3.5 py-3">
                     <ul className="space-y-1">

@@ -141,7 +141,7 @@ export default function FAQ(): React.JSX.Element {
                     </span>
                   </span>
                   <ChevronDown
-                    className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-open:rotate-180 group-open:text-brand"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted transition-[transform,color] group-open:rotate-180 group-open:text-brand"
                     aria-hidden="true"
                   />
                 </summary>

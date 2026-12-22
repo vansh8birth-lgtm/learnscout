@@ -39,7 +39,6 @@ export function ScoreRing({ score, size = 64, stroke = 5, className = '' }: Scor
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - progress)}
-          className="transition-[stroke-dashoffset] duration-700"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

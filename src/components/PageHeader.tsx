@@ -17,7 +17,7 @@ export function PageHeader({ eyebrow, title, description, children }: PageHeader
       />
       <div className="container-page relative py-12 sm:py-16 lg:py-20">
         <div className="max-w-3xl">
-          <p className="eyebrow inline-flex rounded-full border border-brand/20 bg-surface/75 px-3 py-1.5 shadow-[0_8px_22px_-20px_color-mix(in_oklab,var(--brand)_70%,transparent)] backdrop-blur">
+          <p className="eyebrow inline-flex rounded-full border border-brand/20 bg-surface/90 px-3 py-1.5 shadow-[0_8px_22px_-20px_color-mix(in_oklab,var(--brand)_70%,transparent)]">
             {eyebrow}
           </p>
           <h1 className="mt-4 font-display text-[clamp(2rem,4.8vw,3.2rem)] leading-[1.06] font-extrabold tracking-[-0.04em] text-ink">

@@ -252,7 +252,7 @@ function RadioCards<T extends string>({
                 className="peer sr-only"
               />
               <span
-                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                   selected
                     ? 'border-brand/25 bg-surface text-brand'
                     : 'border-line bg-surface-2 text-muted'
@@ -269,7 +269,7 @@ function RadioCards<T extends string>({
                 </span>
               </span>
               <CircleCheck
-                className={`mt-0.5 h-4 w-4 shrink-0 text-brand transition ${
+                className={`mt-0.5 h-4 w-4 shrink-0 text-brand transition-opacity ${
                   selected ? 'opacity-100' : 'opacity-0'
                 }`}
                 aria-hidden="true"
@@ -725,7 +725,7 @@ export function ResearchForm(): React.JSX.Element {
                         className="peer sr-only"
                       />
                       <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                           selected
                             ? 'border-brand/25 bg-surface text-brand'
                             : 'border-line bg-surface-2 text-muted'
@@ -742,7 +742,7 @@ export function ResearchForm(): React.JSX.Element {
                         </span>
                       </span>
                       <CircleCheck
-                        className={`h-4 w-4 shrink-0 text-brand transition ${
+                        className={`h-4 w-4 shrink-0 text-brand transition-opacity ${
                           selected ? 'opacity-100' : 'opacity-0'
                         }`}
                         aria-hidden="true"

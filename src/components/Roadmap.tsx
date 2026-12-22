@@ -88,7 +88,7 @@ export function Roadmap({
                     {stage.order}
                   </span>
 
-                  <div className="rounded-2xl border border-line bg-surface p-4 shadow-[0_12px_30px_-26px_rgba(30,27,75,0.4)] transition duration-200 hover:border-brand/25 sm:p-5">
+                  <div className="rounded-2xl border border-line bg-surface p-4 shadow-[0_12px_30px_-26px_rgba(30,27,75,0.4)] transition-colors duration-200 hover:border-brand/25 sm:p-5">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <h3 className="font-display text-[14.5px] font-bold text-ink">{stage.name}</h3>
                       {stage.estimatedTime ? (
@@ -146,7 +146,7 @@ export function Roadmap({
                                 href={resource.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="group flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/50 px-3 py-2 text-[11.5px] transition duration-200 hover:border-brand/35 hover:bg-brand-soft/50"
+                                className="group flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/50 px-3 py-2 text-[11.5px] transition-colors duration-200 hover:border-brand/35 hover:bg-brand-soft/50"
                               >
                                 <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-brand-soft px-1 font-mono text-[9.5px] font-bold text-brand-ink tabular-nums">
                                   {resource.score.toFixed(1)}
@@ -158,7 +158,7 @@ export function Roadmap({
                                   {resource.domain}
                                 </span>
                                 <ArrowUpRight
-                                  className="h-3.5 w-3.5 shrink-0 text-muted-2 transition group-hover:text-brand"
+                                  className="h-3.5 w-3.5 shrink-0 text-muted-2 transition-colors group-hover:text-brand"
                                   aria-hidden="true"
                                 />
                               </a>

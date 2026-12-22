@@ -18,7 +18,12 @@ function ScrollManager(): null {
       const id = hash.slice(1)
       const frame = window.requestAnimationFrame(() => {
         const target = document.getElementById(id)
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        if (!target) return
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        target.scrollIntoView({
+          behavior: reduceMotion ? 'auto' : 'smooth',
+          block: 'start',
+        })
       })
       return () => window.cancelAnimationFrame(frame)
     }

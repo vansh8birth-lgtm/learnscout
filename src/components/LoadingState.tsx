@@ -106,7 +106,7 @@ export function LoadingState({
                   <li
                     key={step.label}
                     aria-current={active ? 'step' : undefined}
-                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition ${
+                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-[background-color,border-color,color,opacity] ${
                       active
                         ? 'border-brand/40 bg-brand-soft/50'
                         : done

@@ -53,7 +53,7 @@ export function Footer(): React.JSX.Element {
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
+                    className="text-[13.5px] text-muted transition-colors duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                   </Link>
@@ -71,7 +71,7 @@ export function Footer(): React.JSX.Element {
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
+                    className="text-[13.5px] text-muted transition-colors duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                   </Link>
@@ -91,7 +91,7 @@ export function Footer(): React.JSX.Element {
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13.5px] text-muted transition duration-200 hover:text-brand-ink"
+                    className="inline-flex items-center gap-1 text-[13.5px] text-muted transition-colors duration-200 hover:text-brand-ink"
                   >
                     {item.label}
                     <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -109,15 +109,15 @@ export function Footer(): React.JSX.Element {
         <div className="mt-12 flex flex-col gap-4 border-t border-line pt-6 text-[11.5px] text-muted-2 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} LearnScout. Match scores are relative guides, not guarantees.</p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/privacy" className="transition hover:text-ink">
+            <Link to="/privacy" className="transition-colors hover:text-ink">
               Privacy
             </Link>
             {CONTACT_EMAIL ? (
-              <a href={`mailto:${CONTACT_EMAIL}`} className="transition hover:text-ink">
+              <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-ink">
                 {CONTACT_EMAIL}
               </a>
             ) : (
-              <Link to="/about#contact" className="transition hover:text-ink">
+              <Link to="/about#contact" className="transition-colors hover:text-ink">
                 Contact &amp; feedback
               </Link>
             )}

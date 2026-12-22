@@ -24,10 +24,22 @@ export function Header(): React.JSX.Element {
   }, [pathname, hash])
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
+    // Coalesce scroll events into one read per animation frame so the sticky
+    // header does not trigger extra renders during fast scrolling.
+    let frame = 0
+    const update = () => {
+      frame = 0
+      setScrolled(window.scrollY > 8)
+    }
+    const onScroll = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(update)
+    }
+    update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [])
 
   useEffect(() => {
@@ -46,7 +58,7 @@ export function Header(): React.JSX.Element {
   }
 
   const linkClass = (active: boolean): string =>
-    `inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[12.5px] font-semibold whitespace-nowrap transition duration-200 ${
+    `inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-200 ${
       active
         ? 'bg-brand-soft text-brand-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brand)_18%,transparent)]'
         : 'text-muted hover:bg-surface-2 hover:text-ink'
@@ -55,9 +67,9 @@ export function Header(): React.JSX.Element {
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
       <div
-        className={`mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 rounded-full border border-line/80 bg-surface/80 px-2.5 backdrop-blur-xl transition-[box-shadow,border-color,background-color] duration-300 sm:h-[60px] sm:px-3 ${
+        className={`mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 rounded-full border border-line/80 bg-surface/95 px-2.5 transition-[background-color,border-color] duration-300 sm:h-[60px] sm:px-3 ${
           scrolled
-            ? 'border-line bg-surface/90 shadow-[0_20px_44px_-26px_rgba(30,27,75,0.42)]'
+            ? 'border-line bg-surface shadow-[0_20px_44px_-26px_rgba(30,27,75,0.42)]'
             : 'shadow-[0_12px_30px_-24px_rgba(30,27,75,0.35)]'
         }`}
       >
@@ -102,7 +114,7 @@ export function Header(): React.JSX.Element {
 
           <button
             type="button"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-line bg-surface-2/80 text-ink transition duration-200 hover:border-brand/30 hover:bg-brand-soft active:scale-[0.97] md:hidden"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-line bg-surface-2/80 text-ink transition-[transform,background-color,border-color] duration-200 hover:border-brand/30 hover:bg-brand-soft active:scale-[0.97] md:hidden"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
@@ -120,7 +132,7 @@ export function Header(): React.JSX.Element {
       {mobileOpen ? (
         <div
           id="mobile-navigation"
-          className="animate-fade-in mx-auto mt-2 max-h-[calc(100dvh-6rem)] w-full max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface/95 p-3 shadow-lift backdrop-blur-xl md:hidden"
+          className="animate-fade-in mx-auto mt-2 max-h-[calc(100dvh-6rem)] w-full max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface p-3 shadow-lift md:hidden"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => (
@@ -128,7 +140,7 @@ export function Header(): React.JSX.Element {
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className={`flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition duration-200 ${
+                className={`flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition-colors duration-200 ${
                   isActive(item.to)
                     ? 'bg-brand-soft text-brand-ink'
                     : 'text-muted hover:bg-surface-2 hover:text-ink'
@@ -141,7 +153,7 @@ export function Header(): React.JSX.Element {
               <Link
                 to="/saved"
                 onClick={() => setMobileOpen(false)}
-                className={`flex min-h-11 flex-1 items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition duration-200 ${
+                className={`flex min-h-11 flex-1 items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition-colors duration-200 ${
                   pathname === '/saved'
                     ? 'bg-brand-soft text-brand-ink'
                     : 'text-muted hover:bg-surface-2 hover:text-ink'

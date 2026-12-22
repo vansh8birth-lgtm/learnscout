@@ -32,10 +32,10 @@
   --warning-soft: #fffbeb;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
-  --shadow-card-value:
-    0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 34px -24px rgba(30, 27, 75, 0.28);
-  --shadow-lift-value:
-    0 2px 4px rgba(15, 23, 42, 0.04), 0 26px 52px -26px rgba(30, 27, 75, 0.32);
+  /* Single-layer shadows keep the same depth while avoiding stacked blur
+     layers that are expensive to repaint on long, scrolling result lists. */
+  --shadow-card-value: 0 14px 34px -26px rgba(30, 27, 75, 0.3);
+  --shadow-lift-value: 0 26px 52px -30px rgba(30, 27, 75, 0.34);
   --shadow-glow-value: 0 0 0 4px color-mix(in oklab, var(--brand) 12%, transparent);
   color-scheme: light;
 }
@@ -64,10 +64,8 @@
   --warning-soft: #2b2312;
   --danger: #fca5a5;
   --danger-soft: #331416;
-  --shadow-card-value:
-    0 1px 2px rgba(0, 0, 0, 0.45), 0 18px 42px -28px rgba(0, 0, 0, 0.9);
-  --shadow-lift-value:
-    0 2px 6px rgba(0, 0, 0, 0.45), 0 28px 56px -30px rgba(0, 0, 0, 0.95);
+  --shadow-card-value: 0 18px 42px -28px rgba(0, 0, 0, 0.9);
+  --shadow-lift-value: 0 28px 56px -30px rgba(0, 0, 0, 0.95);
   color-scheme: dark;
 }
 
@@ -116,7 +114,6 @@
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: 96px;
     max-width: 100%;
-    overflow-x: hidden;
     overflow-x: clip;
   }
 
@@ -125,7 +122,6 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     min-width: 0;
     max-width: 100%;
-    overflow-x: hidden;
     overflow-x: clip;
     background-image: radial-gradient(
       80rem 42rem at 50% -18rem,
@@ -196,7 +192,7 @@
   .btn-primary,
   .btn-secondary,
   .btn-ghost {
-    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition duration-200 select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-[transform,opacity,color,background-color,border-color] duration-200 select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
   }
 
   .btn-primary {
@@ -207,20 +203,13 @@
       var(--brand-strong) 58%,
       color-mix(in oklab, var(--violet) 62%, var(--brand-strong)) 130%
     );
-    background-size: 160% 100%;
     box-shadow: 0 12px 24px -14px color-mix(in oklab, var(--brand) 72%, transparent);
-    transition:
-      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s ease,
-      background-position 0.4s ease,
-      filter 0.2s ease;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .btn-primary:hover:not(:disabled) {
     transform: translateY(-2px);
-    background-position: 100% 0;
     box-shadow: 0 18px 34px -16px color-mix(in oklab, var(--brand) 78%, transparent);
-    filter: saturate(1.06);
   }
 
   .btn-primary:active:not(:disabled) {
@@ -253,7 +242,7 @@
   }
 
   .input {
-    @apply w-full max-w-full min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink transition duration-200 placeholder:text-muted-2/80 hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none;
+    @apply w-full max-w-full min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink transition-colors duration-200 placeholder:text-muted-2/80 hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none;
     box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
@@ -276,9 +265,7 @@
         )
         border-box;
     box-shadow: 0 12px 28px -22px color-mix(in oklab, var(--brand) 70%, transparent);
-    transition:
-      box-shadow 0.25s ease,
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .builder-search:hover {
@@ -328,7 +315,7 @@
   }
 
   .choice {
-    @apply relative flex min-w-0 max-w-full cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3.5 transition duration-200 hover:border-brand/30 hover:bg-surface-2;
+    @apply relative flex min-w-0 max-w-full cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3.5 transition-[transform,border-color,background-color] duration-200 hover:border-brand/30 hover:bg-surface-2;
   }
 
   .choice:hover {
@@ -353,7 +340,7 @@
   }
 
   .seg {
-    @apply relative flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 text-center text-[13px] leading-snug font-semibold text-muted transition duration-200 hover:border-brand/30 hover:text-ink;
+    @apply relative flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2.5 text-center text-[13px] leading-snug font-semibold text-muted transition-[transform,border-color,color] duration-200 hover:border-brand/30 hover:text-ink;
   }
 
   .seg:hover {
@@ -372,7 +359,7 @@
   }
 
   .chip {
-    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-medium text-muted transition duration-200 hover:border-brand/35 hover:bg-brand-soft/70 hover:text-brand-ink active:scale-[0.98];
+    @apply inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-medium text-muted transition-[transform,border-color,background-color,color] duration-200 hover:border-brand/35 hover:bg-brand-soft/70 hover:text-brand-ink active:scale-[0.98];
   }
 
   .chip:hover {
@@ -397,7 +384,7 @@
   }
 
   .accordion-card {
-    @apply overflow-hidden rounded-xl border border-line bg-surface transition duration-200;
+    @apply overflow-hidden rounded-xl border border-line bg-surface transition-colors duration-200;
   }
 
   .accordion-card:hover {
@@ -415,22 +402,14 @@
   }
 
   @supports (interpolate-size: allow-keywords) {
-    html {
-      interpolate-size: allow-keywords;
-    }
-
     details::details-content {
-      height: 0;
-      overflow: clip;
       opacity: 0;
       transition:
-        height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.24s ease,
         content-visibility 0.3s allow-discrete;
     }
 
     details[open]::details-content {
-      height: auto;
       opacity: 1;
     }
   }
@@ -546,7 +525,6 @@
   .lift-card {
     transition:
       transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s ease,
       border-color 0.25s ease;
   }
 
@@ -589,17 +567,40 @@
   }
 
   .roadmap-node-core {
-    transition:
-      filter 0.25s ease,
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     transform-box: fill-box;
     transform-origin: center;
   }
 
   .roadmap-node:hover .roadmap-node-core,
   .roadmap-node:focus-visible .roadmap-node-core {
-    filter: drop-shadow(0 0 10px color-mix(in oklab, var(--brand) 70%, transparent));
     transform: scale(1.08);
+  }
+
+  /* Soft decorative glows without filter: blur(), which is costly to repaint
+     while the page scrolls on integrated GPUs and phones. */
+  .bg-orb-brand {
+    background-image: radial-gradient(
+      circle at center,
+      color-mix(in oklab, var(--brand) 12%, transparent) 0%,
+      transparent 70%
+    );
+  }
+
+  .bg-orb-violet {
+    background-image: radial-gradient(
+      circle at center,
+      color-mix(in oklab, var(--violet) 12%, transparent) 0%,
+      transparent 70%
+    );
+  }
+
+  .bg-orb-white {
+    background-image: radial-gradient(
+      circle at center,
+      rgba(255, 255, 255, 0.14) 0%,
+      transparent 70%
+    );
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -701,7 +702,8 @@
   .animate-float,
   .animate-spin-slow,
   .animate-dash,
-  .animate-node-pulse {
+  .animate-node-pulse,
+  .animate-shimmer {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

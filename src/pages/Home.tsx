@@ -301,7 +301,7 @@ export default function Home(): React.JSX.Element {
                       </span>
                     </span>
                     <ChevronDown
-                      className="mt-1.5 h-4 w-4 shrink-0 text-muted-2 transition duration-200 group-open:rotate-180 group-open:text-brand"
+                      className="mt-1.5 h-4 w-4 shrink-0 text-muted-2 transition-transform duration-200 group-open:rotate-180 group-open:text-brand"
                       aria-hidden="true"
                     />
                   </summary>
@@ -485,7 +485,7 @@ export default function Home(): React.JSX.Element {
                     </span>
                   </span>
                   <ArrowUpRight
-                    className="h-4 w-4 shrink-0 text-muted-2 transition duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
+                    className="h-4 w-4 shrink-0 text-muted-2 transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
                     aria-hidden="true"
                   />
                 </Link>
@@ -516,7 +516,7 @@ export default function Home(): React.JSX.Element {
               <details key={item.question} className="accordion-card group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[13.5px] font-semibold text-ink">
                   {item.question}
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 font-mono text-muted transition duration-200 group-open:rotate-45 group-open:border-brand/25 group-open:bg-brand-soft group-open:text-brand-ink">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 font-mono text-muted transition-[transform,color,background-color,border-color] duration-200 group-open:rotate-45 group-open:border-brand/25 group-open:bg-brand-soft group-open:text-brand-ink">
                     +
                   </span>
                 </summary>
@@ -542,7 +542,7 @@ export default function Home(): React.JSX.Element {
               aria-hidden="true"
             />
             <div
-              className="pointer-events-none absolute -top-24 right-8 h-56 w-56 rounded-full bg-white/10 blur-3xl"
+              className="bg-orb-white pointer-events-none absolute -top-24 right-8 h-56 w-56 rounded-full"
               aria-hidden="true"
             />
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
@@ -560,7 +560,7 @@ export default function Home(): React.JSX.Element {
               </div>
               <Link
                 to="/#discover"
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-semibold text-[#0F172A] shadow-[0_18px_36px_-20px_rgba(0,0,0,0.7)] transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 active:scale-[0.98]"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-semibold text-[#0F172A] shadow-[0_18px_36px_-20px_rgba(0,0,0,0.7)] transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-blue-50 active:scale-[0.98]"
               >
                 Find my best resources
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

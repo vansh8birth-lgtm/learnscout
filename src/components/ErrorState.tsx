@@ -159,7 +159,7 @@ export function ErrorState({ error, onRetry, variant = 'full' }: ErrorStateProps
               <details className="accordion-card group mt-4 px-3.5 py-2.5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[10.5px] font-medium text-muted">
                   Technical details for troubleshooting
-                  <span className="font-mono text-muted-2 transition duration-200 group-open:rotate-45">
+                  <span className="font-mono text-muted-2 transition-transform duration-200 group-open:rotate-45">
                     +
                   </span>
                 </summary>

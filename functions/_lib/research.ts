@@ -50,6 +50,9 @@ import { remainingMs } from './utils'
 const REQUEST_BUDGET_MS = 88_000
 const CACHE_TTL_SECONDS = 15 * 60
 const EMPTY_CACHE_TTL_SECONDS = 5 * 60
+// Keep quota-fallback responses brief so live video search is retried after the
+// provider quota resets instead of being hidden behind a long research cache.
+const QUOTA_FALLBACK_CACHE_TTL_SECONDS = 10 * 60
 // Heuristic fallback results are still real sources, but cache them briefly so
 // the next request can try the AI models again sooner.
 const HEURISTIC_CACHE_TTL_SECONDS = 2 * 60
@@ -68,6 +71,8 @@ interface Discovery {
   servicesUsed: string[]
   queryCount: number
   providerWarnings: string[]
+  /** True when YouTube quota paused live video search for this request. */
+  youtubeQuotaPaused: boolean
 }
 
 interface RankedSelection {
@@ -468,6 +473,7 @@ async function discover(
   const providerWarnings: string[] = []
   const candidates: Candidate[] = []
   let queryCount = 0
+  let youtubeQuotaPaused = false
 
   if (!needsTavily && !needsYouTube) {
     throw new AppError({
@@ -596,8 +602,9 @@ async function discover(
       })
     }
 
-    queryCount += plan.youtube.length
+    queryCount += discovery.searchCalls
     providerWarnings.push(...discovery.warnings)
+    if (discovery.quotaPaused) youtubeQuotaPaused = true
 
     const seen = new Set<string>()
     for (const result of discovery.results) {
@@ -607,18 +614,49 @@ async function discover(
       if (candidate) candidates.push(candidate)
     }
 
-    servicesUsed.push('YouTube Data API')
-    if (discovery.results.length === 0) {
-      providerWarnings.push(
-        'YouTube returned no videos that passed the duration, traction and engagement gates for this brief.',
-      )
+    if (!discovery.quotaPaused) {
+      servicesUsed.push('YouTube Data API')
+      if (discovery.results.length === 0) {
+        providerWarnings.push(
+          'YouTube returned no videos that passed the duration, traction and engagement gates for this brief.',
+        )
+      }
     }
   }
 
   // Both providers run in parallel to stay inside the request budget.
   await Promise.all([tavilyTask(), youtubeTask()])
 
-  return { candidates, servicesUsed, queryCount, providerWarnings }
+  // When YouTube quota is exhausted on a videos-only request, run one web
+  // fallback search so the learner still gets real non-video resources instead
+  // of a full-page error. Mixed requests already ran their web search above.
+  if (youtubeQuotaPaused && plan.tavily.length === 0 && tavilyKey) {
+    const fallbackQuery = `${request.topic} learning guide`.replace(/\s+/g, ' ').trim()
+    try {
+      const results = await searchTavily(fallbackQuery, tavilyKey, deadline)
+      queryCount += 1
+      const seen = new Set(candidates.map((candidate) => candidate.url.toLowerCase()))
+      for (const result of results) {
+        const key = result.url.toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        const candidate = webResultToCandidate(result)
+        if (candidate) candidates.push(candidate)
+      }
+      if (results.length > 0) servicesUsed.push('Tavily Search')
+      if (candidates.length === 0) {
+        providerWarnings.push(
+          'The web fallback also returned no usable pages while video search was paused.',
+        )
+      }
+    } catch {
+      providerWarnings.push(
+        'Live video search is paused and the web fallback did not respond either. Please try again later.',
+      )
+    }
+  }
+
+  return { candidates, servicesUsed, queryCount, providerWarnings, youtubeQuotaPaused }
 }
 
 function emptyResponse(
@@ -678,6 +716,15 @@ export async function runResearch(
   const deadline = Date.now() + REQUEST_BUDGET_MS
   const discovery = await discover(env, request, plan, deadline)
 
+  // If YouTube quota pauses a videos-only request, evaluate the web fallback as
+  // a mixed brief so real non-video pages are not rejected by the format gate.
+  // The original request is still returned to the client and the warning explains
+  // why the results are not videos.
+  const evaluationRequest: ResearchRequest =
+    discovery.youtubeQuotaPaused && request.resourcePreference === 'videos'
+      ? { ...request, resourcePreference: 'mixed' }
+      : request
+
   if (discovery.candidates.length === 0) {
     const response = emptyResponse(
       request,
@@ -691,10 +738,10 @@ export async function runResearch(
     return { response, cached: false }
   }
 
-  const ranked = filterAndRankCandidates(discovery.candidates, { request })
+  const ranked = filterAndRankCandidates(discovery.candidates, { request: evaluationRequest })
   // Final pre-AI hygiene: remove duplicates and low-signal entries, then keep
   // the strongest candidates so the prompt and expected JSON stay compact.
-  const pruned = pruneCandidatesForEvaluation(ranked, request).slice(0, MAX_AI_CANDIDATES)
+  const pruned = pruneCandidatesForEvaluation(ranked, evaluationRequest).slice(0, MAX_AI_CANDIDATES)
   discovery.candidates = pruned
 
   if (pruned.length === 0) {
@@ -748,7 +795,7 @@ export async function runResearch(
   const gemini = await evaluateWithGemini({
     apiKey: geminiKey,
     model,
-    request,
+    request: evaluationRequest,
     candidates: filtered,
     stageNumber: plan.nextLevel
       ? request.mode === 'next-stage'
@@ -762,7 +809,7 @@ export async function runResearch(
   })
 
   const { selections, rejected } = selectResources(
-    request,
+    evaluationRequest,
     filtered,
     gemini,
     plan.nextLevel,
@@ -853,7 +900,11 @@ export async function runResearch(
   await cachePutJson(
     cacheKey,
     response,
-    gemini.heuristic ? HEURISTIC_CACHE_TTL_SECONDS : CACHE_TTL_SECONDS,
+    discovery.youtubeQuotaPaused
+      ? QUOTA_FALLBACK_CACHE_TTL_SECONDS
+      : gemini.heuristic
+        ? HEURISTIC_CACHE_TTL_SECONDS
+        : CACHE_TTL_SECONDS,
   )
 
   console.log(

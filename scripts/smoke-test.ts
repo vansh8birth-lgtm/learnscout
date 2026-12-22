@@ -34,6 +34,7 @@ import {
   parseIsoDuration,
   passesRelaxedVideoGate,
   passesStrictVideoGate,
+  searchYouTubeQueries,
 } from '../functions/_lib/youtube'
 import { collectFieldErrors, researchRequestSchema } from '../functions/_lib/schema'
 import { runResearch } from '../functions/_lib/research'
@@ -1827,6 +1828,306 @@ async function main(): Promise<void> {
       passesRelaxedVideoGate({ ...good, viewCount: 300, likeCount: 0, commentCount: 0 }),
       false,
     )
+  })
+
+  await test('YouTube search makes one search.list call and caches the normalized query', async () => {
+    const originalFetch = globalThis.fetch
+    const uniqueQuery = `kinematics quota cache ${Date.now()}`
+    const searchQueries: string[] = []
+    let detailsCalls = 0
+
+    const json = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+
+        if (url.includes('youtube/v3/search')) {
+          searchQueries.push(new URL(url).searchParams.get('q') ?? '')
+          return json({
+            items: [
+              {
+                id: { videoId: 'abcdefghijk' },
+                snippet: {
+                  title: 'Kinematics Full Course',
+                  description: 'A complete kinematics course with worked examples and practice problems.',
+                  channelId: 'UCexample1234567890',
+                  channelTitle: 'Example Physics Channel',
+                  publishedAt: '2024-05-01T00:00:00Z',
+                  liveBroadcastContent: 'none',
+                  tags: ['kinematics', 'physics'],
+                },
+              },
+            ],
+          })
+        }
+        if (url.includes('youtube/v3/videos')) {
+          detailsCalls += 1
+          return json({
+            items: [
+              {
+                id: 'abcdefghijk',
+                snippet: {
+                  title: 'Kinematics Full Course',
+                  description: 'A complete kinematics course with worked examples and practice problems.',
+                  channelId: 'UCexample1234567890',
+                  channelTitle: 'Example Physics Channel',
+                  publishedAt: '2024-05-01T00:00:00Z',
+                  tags: ['kinematics', 'physics'],
+                },
+                contentDetails: { duration: 'PT1H2M' },
+                statistics: { viewCount: '500000', likeCount: '12000', commentCount: '450' },
+              },
+            ],
+          })
+        }
+        if (url.includes('youtube/v3/channels')) {
+          return json({
+            items: [
+              {
+                id: 'UCexample1234567890',
+                statistics: { subscriberCount: '500000', videoCount: '240' },
+              },
+            ],
+          })
+        }
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const first = await searchYouTubeQueries(
+        [uniqueQuery, `${uniqueQuery} lecture`, `${uniqueQuery} problems`],
+        'test-key',
+        Date.now() + 60_000,
+        'en',
+      )
+      const second = await searchYouTubeQueries(
+        [uniqueQuery, `${uniqueQuery} lecture`, `${uniqueQuery} problems`],
+        'test-key',
+        Date.now() + 60_000,
+        'en',
+      )
+
+      assert.equal(searchQueries.length, 1, 'only one search.list request should be sent')
+      assert.equal(searchQueries[0], uniqueQuery, 'the primary query should be used')
+      assert.equal(first.searchCalls, 1)
+      assert.equal(second.searchCalls, 0, 'the second identical search should hit cache')
+      assert.equal(detailsCalls, 1, 'cached search should not re-fetch video details')
+      assert.equal(first.results.length, 1)
+      assert.deepEqual(second.results, first.results)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  await test('YouTube 403 quota responses pause search and cache the fallback', async () => {
+    const originalFetch = globalThis.fetch
+    const originalWarn = console.warn
+    const warnings: Array<Record<string, unknown>> = []
+    const uniqueQuery = `kinematics quota 403 ${Date.now()}`
+    let searchCalls = 0
+
+    console.warn = (...args: unknown[]) => {
+      try {
+        warnings.push(JSON.parse(String(args[0])) as Record<string, unknown>)
+      } catch {
+        // Ignore unrelated warnings.
+      }
+    }
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+        if (url.includes('youtube/v3/search')) {
+          searchCalls += 1
+          return new Response(
+            JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }),
+            { status: 403, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const first = await searchYouTubeQueries(
+        [uniqueQuery],
+        'test-key',
+        Date.now() + 60_000,
+        null,
+      )
+      const second = await searchYouTubeQueries(
+        [uniqueQuery],
+        'test-key',
+        Date.now() + 60_000,
+        null,
+      )
+
+      assert.equal(searchCalls, 1, 'the quota response must be cached briefly')
+      assert.equal(first.quotaPaused, true)
+      assert.equal(first.searchCalls, 1)
+      assert.equal(first.results.length, 0)
+      assert.ok(
+        first.warnings.some((warning) => warning.includes('temporarily paused')),
+        'quota fallback should include the paused banner text',
+      )
+      assert.equal(second.quotaPaused, true)
+      assert.equal(second.searchCalls, 0)
+      assert.ok(warnings.some((warning) => warning.event === 'youtube_quota_exceeded'))
+      assert.ok(warnings.some((warning) => warning.event === 'youtube_quota_fallback'))
+    } finally {
+      globalThis.fetch = originalFetch
+      console.warn = originalWarn
+    }
+  })
+
+  await test('videos-only research degrades to web results when YouTube quota is exhausted', async () => {
+    const originalFetch = globalThis.fetch
+    const topic = `kinematics quota fallback ${Date.now()}`
+    let searchCalls = 0
+
+    const json = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url
+
+        if (url.includes('api.tavily.com')) {
+          return json({
+            results: [
+              {
+                title: 'Kinematics Learning Guide',
+                url: 'https://example.edu/kinematics-guide',
+                content:
+                  'A complete free kinematics learning guide with worked examples, practice problems and prerequisites for beginners.',
+                score: 0.91,
+                published_date: '2024-01-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+
+        if (url.includes('youtube/v3/search')) {
+          searchCalls += 1
+          return new Response(
+            JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }),
+            { status: 403, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('generativelanguage.googleapis.com')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as {
+            contents?: Array<{ parts?: Array<{ text?: string }> }>
+          }
+          const prompt = body.contents?.[0]?.parts?.[0]?.text ?? ''
+          assert.ok(
+            prompt.includes('"preferredFormat": "mixed"'),
+            'quota fallback should evaluate web results as a mixed brief',
+          )
+          return json({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        evaluations: [
+                          {
+                            id: 'c1',
+                            relevance: 3,
+                            credibility: 2,
+                            coverage: 2,
+                            freshness: 1,
+                            preference: 1,
+                            evidence: 1,
+                            languageMatch: true,
+                            formatMatch: true,
+                            budgetMatch: true,
+                            cost: 'free',
+                            format: 'article',
+                            difficulty: 'beginner',
+                            teaches: 'Kinematics fundamentals with worked examples.',
+                            whySelected: 'It matches the topic, level and free budget.',
+                            bestFor: 'Beginners learning kinematics.',
+                            advantages: ['Clear explanations'],
+                            limitations: ['Text-based'],
+                            prerequisites: [],
+                            scoreNote: {},
+                          },
+                        ],
+                        selectedIds: ['c1'],
+                        summary: 'A real web resource was used while video search was paused.',
+                        warnings: [],
+                        roadmap: null,
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          })
+        }
+
+        return new Response(null, { status: 200 })
+      }) as typeof fetch
+
+      const request: ResearchRequest = {
+        ...baseRequest,
+        topic,
+        level: 'beginner',
+        goal: 'understand-fundamentals',
+        resourcePreference: 'videos',
+        resourceCount: 1,
+      }
+      const env: Env = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        TAVILY_API_KEY: 'test-tavily-key',
+        YOUTUBE_API_KEY: 'test-youtube-key',
+      }
+
+      const { response } = await runResearch(env, request, 'quota-fallback-test')
+
+      assert.equal(searchCalls, 1, 'only one search.list call should be attempted')
+      assert.equal(response.resources.length, 1)
+      assert.equal(response.resources[0]?.domain, 'example.edu')
+      assert.equal(
+        response.request.resourcePreference,
+        'videos',
+        'the original request should still be reported to the user',
+      )
+      assert.ok(
+        response.warnings.some((warning) => warning.includes('temporarily paused')),
+        'the response should include the quota banner warning',
+      )
+      assert.ok(response.summary.servicesUsed.includes('Tavily Search'))
+      assert.ok(
+        !response.summary.servicesUsed.includes('YouTube Data API'),
+        'YouTube should not be reported as used when quota paused it',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   await test('level gate rejects easier and harder material', () => {

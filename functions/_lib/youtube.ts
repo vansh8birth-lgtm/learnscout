@@ -36,6 +36,10 @@ export interface YouTubeDiscovery {
     lowTraction: number
   }
   fallbackUsed: boolean
+  /** True when YouTube quota/rate limiting paused live search for this query. */
+  quotaPaused: boolean
+  /** Number of search.list calls made by this invocation (cache hits report 0). */
+  searchCalls: number
 }
 
 export interface VideoQualityInput {
@@ -97,12 +101,17 @@ interface ChannelStats {
 }
 
 const CACHE_TTL_SECONDS = 12 * 60 * 60
+const QUOTA_CACHE_TTL_SECONDS = 5 * 60
 const MIN_DURATION_SECONDS = 180
 const MIN_TRACTION_VIEWS = 1_000
 const ZERO_ENGAGEMENT_VIEWS = 1_000
 const MAX_VIDEO_IDS = 15
-const MAX_QUERIES = 3
+// One search.list request per user search. YouTube's default quota allows only
+// 100 search.list calls per day, so variant fan-out must be avoided.
+const MAX_QUERIES = 1
 const MAX_SEARCH_RESULTS_PER_QUERY = 10
+const QUOTA_PAUSED_WARNING =
+  'Live YouTube search is temporarily paused until the daily API quota resets. Showing web learning resources instead.'
 
 /**
  * Conservative, transparent channel heuristics. YouTube Data API v3 does not
@@ -302,14 +311,29 @@ async function throwYouTubeHttpError(response: Response, action: string): Promis
       logDetail: `YouTube credential error during ${action} ${response.status} ${reason}`,
     })
   }
-  if (response.status === 403 || response.status === 429) {
+  const quotaReason =
+    reason === 'quotaExceeded' ||
+    reason === 'dailyLimitExceeded' ||
+    reason === 'rateLimitExceeded' ||
+    reason === 'userRateLimitExceeded'
+  if (response.status === 403 || response.status === 429 || quotaReason) {
+    console.warn(
+      JSON.stringify({
+        level: 'warn',
+        event: 'youtube_quota_exceeded',
+        action,
+        status: response.status,
+        reason,
+      }),
+    )
     throw new AppError({
       code: 'video_unavailable',
       status: 503,
       message:
-        'YouTube search is temporarily unavailable — the daily API quota may be exhausted. Please try again later or choose a non-video format.',
+        'Live YouTube search is temporarily paused until the daily API quota resets. Please use web resources for now.',
       service: 'youtube',
       logDetail: `YouTube quota/rate error during ${action} ${response.status} ${reason}`,
+      quotaExceeded: true,
     })
   }
   throw new AppError({
@@ -499,9 +523,10 @@ async function fetchChannelDetails(
 }
 
 /**
- * Runs two or three targeted searches, enriches every unique video id with one
- * batched videos.list call (statistics + contentDetails + snippet/tags), then
- * applies traction, duration and engagement gates before any AI sees a video.
+ * Runs ONE targeted YouTube search per user request, caches the normalized
+ * query for 12 hours, then enriches every unique video id with one batched
+ * videos.list call (statistics + contentDetails + snippet/tags). Traction,
+ * duration and engagement gates still run before any AI sees a video.
  */
 export async function searchYouTubeQueries(
   queries: string[],
@@ -509,8 +534,12 @@ export async function searchYouTubeQueries(
   deadline: number,
   relevanceLanguage: string | null,
 ): Promise<YouTubeDiscovery> {
-  const uniqueQueries = Array.from(
-    new Set(queries.map((query) => query.replace(/\s+/g, ' ').trim()).filter(Boolean)),
+  const normalizedQueries = Array.from(
+    new Set(
+      queries
+        .map((query) => query.normalize('NFKC').replace(/\s+/g, ' ').trim())
+        .filter(Boolean),
+    ),
   ).slice(0, MAX_QUERIES)
 
   const empty: YouTubeDiscovery = {
@@ -518,72 +547,79 @@ export async function searchYouTubeQueries(
     warnings: [],
     rejected: { live: 0, short: 0, noMetrics: 0, lowTraction: 0 },
     fallbackUsed: false,
+    quotaPaused: false,
+    searchCalls: 0,
   }
-  if (uniqueQueries.length === 0) return empty
+  if (normalizedQueries.length === 0) return empty
 
-  const cacheKey = `youtube:v4:${relevanceLanguage ?? 'any'}:${uniqueQueries.join('|').toLowerCase()}`
+  const query = normalizedQueries[0] as string
+  const cacheKey = `youtube:v5:${relevanceLanguage ?? 'any'}:${query.toLowerCase()}`
   const cached = await cacheGetJson<YouTubeDiscovery>(cacheKey)
-  if (cached) return cached
+  if (cached) {
+    // A cache hit spends no search.list quota, so report zero calls for this run.
+    return { ...cached, searchCalls: 0 }
+  }
 
-  // The final query uses viewCount order so genuinely popular material is not
-  // missed when relevance ranking favours very recent uploads.
-  const settled = await Promise.allSettled(
-    uniqueQueries.map((query, index) =>
-      fetchSearchPage(
-        query,
-        index === uniqueQueries.length - 1 && uniqueQueries.length > 1 ? 'viewCount' : 'relevance',
-        apiKey,
-        deadline,
-        relevanceLanguage,
-      ),
-    ),
-  )
+  const pausedDiscovery = async (): Promise<YouTubeDiscovery> => {
+    console.warn(
+      JSON.stringify({
+        level: 'warn',
+        event: 'youtube_quota_fallback',
+        query: query.slice(0, 120),
+      }),
+    )
+    const discovery: YouTubeDiscovery = {
+      ...empty,
+      warnings: [QUOTA_PAUSED_WARNING],
+      quotaPaused: true,
+      searchCalls: 1,
+    }
+    await cachePutJson(cacheKey, discovery, QUOTA_CACHE_TTL_SECONDS)
+    return discovery
+  }
+
+  let page: { videos: RawVideo[]; live: number }
+  try {
+    // One relevance-ordered search is a better quota trade-off than firing every
+    // query variant in parallel. The first planned query is the primary intent.
+    page = await fetchSearchPage(query, 'relevance', apiKey, deadline, relevanceLanguage)
+  } catch (error) {
+    if (error instanceof AppError && error.quotaExceeded) return pausedDiscovery()
+    throw error
+  }
 
   const warnings: string[] = []
   const rawById = new Map<string, RawVideo>()
-  let live = 0
-  let fulfilled = 0
-  let firstError: AppError | null = null
-
-  for (const outcome of settled) {
-    if (outcome.status === 'rejected') {
-      if (!firstError && outcome.reason instanceof AppError) firstError = outcome.reason
-      continue
-    }
-    fulfilled += 1
-    live += outcome.value.live
-    for (const video of outcome.value.videos) {
-      if (!rawById.has(video.videoId)) rawById.set(video.videoId, video)
-    }
+  for (const video of page.videos) {
+    if (!rawById.has(video.videoId)) rawById.set(video.videoId, video)
   }
-
-  if (fulfilled === 0) {
-    throw (
-      firstError ??
-      new AppError({
-        code: 'video_unavailable',
-        status: 502,
-        message: 'The video search service returned no usable response. Please try again.',
-        service: 'youtube',
-        logDetail: 'All YouTube queries failed',
-      })
-    )
-  }
-  if (fulfilled < settled.length) {
-    warnings.push('Some video searches did not complete, so fewer videos were reviewed.')
-  }
+  const live = page.live
 
   const rawVideos = Array.from(rawById.values()).slice(0, MAX_VIDEO_IDS)
   if (rawVideos.length === 0) {
-    await cachePutJson(cacheKey, { ...empty, warnings }, 30 * 60)
-    return { ...empty, warnings }
+    const discovery: YouTubeDiscovery = {
+      ...empty,
+      warnings,
+      quotaPaused: false,
+      searchCalls: 1,
+    }
+    await cachePutJson(cacheKey, discovery, 30 * 60)
+    return discovery
   }
 
-  const detailsById = await fetchVideoDetails(
-    rawVideos.map((video) => video.videoId),
-    apiKey,
-    deadline,
-  )
+  let detailsById: Map<string, VideoDetails>
+  try {
+    detailsById = await fetchVideoDetails(
+      rawVideos.map((video) => video.videoId),
+      apiKey,
+      deadline,
+    )
+  } catch (error) {
+    // Quota can also be exhausted between search.list and videos.list. Discard
+    // the unverified search page and fall back to web results rather than fail.
+    if (error instanceof AppError && error.quotaExceeded) return pausedDiscovery()
+    throw error
+  }
 
   const channelIds = Array.from(
     new Set(
@@ -709,6 +745,8 @@ export async function searchYouTubeQueries(
     warnings,
     rejected,
     fallbackUsed,
+    quotaPaused: false,
+    searchCalls: 1,
   }
   await cachePutJson(cacheKey, discovery, CACHE_TTL_SECONDS)
   return discovery

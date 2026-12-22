@@ -9,6 +9,8 @@ interface AppErrorOptions {
   logDetail?: string
   fields?: Record<string, string>
   headers?: Record<string, string>
+  /** True when a provider quota (not a general outage) caused the error. */
+  quotaExceeded?: boolean
 }
 
 /**
@@ -22,6 +24,7 @@ export class AppError extends Error {
   readonly logDetail?: string
   readonly fields?: Record<string, string>
   readonly headers?: Record<string, string>
+  readonly quotaExceeded: boolean
 
   constructor(options: AppErrorOptions) {
     super(options.message)
@@ -32,6 +35,7 @@ export class AppError extends Error {
     this.logDetail = options.logDetail
     this.fields = options.fields
     this.headers = options.headers
+    this.quotaExceeded = options.quotaExceeded ?? false
   }
 }
 

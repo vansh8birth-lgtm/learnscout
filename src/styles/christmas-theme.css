@@ -1,0 +1,220 @@
+/* ---------------------------------------------------------------------------
+   LearnScout — Reversible Christmas Theme
+   Everything here is scoped to [data-theme="christmas"] on <html>.
+
+   TO DISABLE AFTER DECEMBER:
+   Remove data-theme="christmas" from the <html> tag in index.html.
+   (Keeping this stylesheet imported is harmless when the attribute is absent.)
+--------------------------------------------------------------------------- */
+
+[data-theme='christmas'] {
+  --canvas: #faf7f2;
+  --canvas-2: #f5efe6;
+  --surface: #ffffff;
+  --surface-2: #fbf8f2;
+  --surface-3: #f3ece0;
+
+  --ink: #1c1917;
+  --ink-soft: #292524;
+  --muted: #57534e;
+  --muted-2: #78716c;
+
+  --line: #e7dfd2;
+  --line-strong: #d3c5b3;
+
+  /* Evergreen primary, cranberry secondary, muted gold highlights. */
+  --brand: #14532d;
+  --brand-strong: #0f3d22;
+  --brand-ink: #14532d;
+  --brand-soft: #eaf5ee;
+
+  --violet: #b91c1c;
+  --violet-soft: #fdf0ee;
+
+  --success: #166534;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fff7e8;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+
+  --shadow-card-value: 0 14px 34px -26px rgba(69, 26, 3, 0.22);
+  --shadow-lift-value: 0 26px 52px -30px rgba(69, 26, 3, 0.26);
+  --shadow-glow-value: 0 0 0 4px color-mix(in oklab, var(--brand) 12%, transparent);
+  color-scheme: light;
+}
+
+/* Dark mode stays usable and keeps the Christmas palette in a pine/night tone. */
+[data-theme='christmas'].dark {
+  --canvas: #0b1410;
+  --canvas-2: #0f1a14;
+  --surface: #111d16;
+  --surface-2: #15241b;
+  --surface-3: #1c2f23;
+
+  --ink: #f5f5f4;
+  --ink-soft: #e7e5e4;
+  --muted: #a8a29e;
+  --muted-2: #8f8a84;
+
+  --line: #21382b;
+  --line-strong: #2f4a3a;
+
+  --brand: #3e8e5e;
+  --brand-strong: #14532d;
+  --brand-ink: #86efac;
+  --brand-soft: #122a1d;
+
+  --violet: #b91c1c;
+  --violet-soft: #331416;
+
+  --success: #4ade80;
+  --success-soft: #0c2b24;
+  --warning: #fbbf24;
+  --warning-soft: #2b2312;
+  --danger: #fca5a5;
+  --danger-soft: #331416;
+
+  --shadow-card-value: 0 18px 42px -28px rgba(0, 0, 0, 0.9);
+  --shadow-lift-value: 0 28px 56px -30px rgba(0, 0, 0, 0.95);
+  color-scheme: dark;
+}
+
+/* --- Festive greeting pill in the hero (hidden unless the theme is active) --- */
+[data-theme='christmas'] .christmas-greeting {
+  display: inline-flex;
+}
+
+/* --- Compact snowflake badge next to the logo (never affects navbar width) --- */
+[data-theme='christmas'] .christmas-logo-flake {
+  display: block;
+  color: var(--warning);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 1px;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warning) 32%, transparent);
+}
+
+/* Recolor the inline logo gradient with festive greens/deep cranberry. */
+[data-theme='christmas'] #ls-mark-gradient stop:nth-child(1) {
+  stop-color: #14532d;
+}
+
+[data-theme='christmas'] #ls-mark-gradient stop:nth-child(2) {
+  stop-color: #166534;
+}
+
+[data-theme='christmas'] #ls-mark-gradient stop:nth-child(3) {
+  stop-color: #991b1b;
+}
+
+/* --- Lightweight festive lines (no blur, no filters) --- */
+[data-theme='christmas'] header.sticky::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: 0.75rem;
+  height: 3px;
+  pointer-events: none;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--brand) 0%,
+    var(--warning) 48%,
+    var(--violet) 100%
+  );
+  opacity: 0.85;
+}
+
+[data-theme='christmas'] .christmas-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--brand) 16%,
+    var(--warning) 50%,
+    var(--violet) 84%,
+    transparent 100%
+  );
+  opacity: 0.8;
+}
+
+[data-theme='christmas'] .christmas-hero-card {
+  border-color: color-mix(in oklab, var(--warning) 22%, var(--line));
+}
+
+/* Warm the darker CTA panel into pine green + cranberry. */
+[data-theme='christmas'] .bg-studio-cta {
+  background:
+    radial-gradient(
+      58% 90% at 12% 16%,
+      color-mix(in oklab, var(--brand) 70%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(52% 88% at 92% 86%, color-mix(in oklab, #b91c1c 52%, transparent), transparent 66%),
+    linear-gradient(135deg, #0b2a19 0%, #14532d 56%, #4a1515 100%);
+}
+
+@media (min-width: 640px) {
+  [data-theme='christmas'] header.sticky::before {
+    right: 1.25rem;
+    left: 1.25rem;
+  }
+}
+
+/* --- Lightweight CSS-only snowfall overlay ---
+   A single fixed pseudo-element with a few repeating radial-gradient snow
+   dots, moved only with transform: translate3d(). pointer-events: none.
+   No blur, no JS loop, and no layout/paint work on scroll. */
+[data-theme='christmas'] body::after {
+  content: '';
+  position: fixed;
+  top: -500px;
+  right: 0;
+  bottom: -500px;
+  left: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(148, 163, 184, 0.4) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 1.1px, transparent 1.7px);
+  background-repeat: repeat;
+  background-size: 500px 500px;
+  background-position:
+    40px 60px,
+    260px 240px,
+    410px 400px;
+  animation: christmas-snowfall 30s linear infinite;
+  will-change: transform;
+}
+
+[data-theme='christmas'].dark body::after {
+  opacity: 0.42;
+}
+
+@keyframes christmas-snowfall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 500px, 0);
+  }
+}
+
+/* Strictly disabled for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='christmas'] body::after {
+    display: none;
+    animation: none !important;
+  }
+}

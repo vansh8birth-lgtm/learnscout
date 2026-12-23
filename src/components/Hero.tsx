@@ -1,4 +1,4 @@
-import { Check, Gauge, Globe, Link2, ShieldCheck, Sparkles, UserX } from 'lucide-react'
+import { Check, Gauge, Globe, Link2, ShieldCheck, Snowflake, Sparkles, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ResearchForm } from '@/components/ResearchForm'
 
@@ -233,7 +233,7 @@ function RoadmapGraphic(): React.JSX.Element {
 
 export function Hero(): React.JSX.Element {
   return (
-    <section className="relative overflow-hidden border-b border-line/80 bg-canvas">
+    <section className="christmas-hero relative overflow-hidden border-b border-line/80 bg-canvas">
       <div className="pointer-events-none absolute inset-0 bg-studio-mesh" aria-hidden="true" />
       <div
         className="pointer-events-none absolute inset-0 bg-dotgrid opacity-40 mask-fade-radial"
@@ -246,10 +246,16 @@ export function Hero(): React.JSX.Element {
 
       <div className="container-page relative pt-9 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Verified resources + structured learning roadmaps
-          </p>
+          <div className="flex flex-col items-center gap-2">
+            <p className="christmas-greeting hidden items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-3 py-1 font-mono text-[9.5px] font-semibold tracking-[0.14em] text-warning uppercase shadow-[0_8px_20px_-18px_color-mix(in_oklab,var(--warning)_70%,transparent)]">
+              <Snowflake className="h-3 w-3" aria-hidden="true" />
+              Holiday Edition
+            </p>
+            <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Verified resources + structured learning roadmaps
+            </p>
+          </div>
 
           <h1
             className="animate-fade-up mt-5 font-display text-[clamp(2.35rem,6.2vw,4.45rem)] leading-[1.02] font-extrabold tracking-[-0.05em] text-ink"
@@ -299,7 +305,7 @@ export function Hero(): React.JSX.Element {
             className="animate-fade-up order-1 min-w-0 scroll-mt-28 lg:order-2"
             style={{ animationDelay: '220ms' }}
           >
-            <div className="relative rounded-[24px] border border-line/90 bg-surface/95 p-4 shadow-lift sm:p-5 lg:p-7">
+            <div className="christmas-hero-card relative rounded-[24px] border border-line/90 bg-surface/95 p-4 shadow-lift sm:p-5 lg:p-7">
               <div
                 className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-brand/70 to-transparent"
                 aria-hidden="true"

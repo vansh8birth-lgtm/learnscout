@@ -1,6 +1,7 @@
 /* ---------------------------------------------------------------------------
    LearnScout — Reversible Christmas Theme
    Everything here is scoped to [data-theme="christmas"] on <html>.
+   Pure CSS + inline SVG only: no external assets, JS loops, blur or filters.
 
    TO DISABLE AFTER DECEMBER:
    Remove data-theme="christmas" from the <html> tag in index.html.
@@ -8,72 +9,86 @@
 --------------------------------------------------------------------------- */
 
 [data-theme='christmas'] {
-  --canvas: #faf7f2;
-  --canvas-2: #f5efe6;
+  --canvas: #fff8f6;
+  --canvas-2: #f8fafc;
   --surface: #ffffff;
-  --surface-2: #fbf8f2;
-  --surface-3: #f3ece0;
+  --surface-2: #fffaf8;
+  --surface-3: #fff1ee;
 
   --ink: #1c1917;
   --ink-soft: #292524;
   --muted: #57534e;
   --muted-2: #78716c;
 
-  --line: #e7dfd2;
-  --line-strong: #d3c5b3;
+  --line: #f0ded9;
+  --line-strong: #e3c8c1;
 
-  /* Evergreen primary, cranberry secondary, muted gold highlights. */
-  --brand: #14532d;
-  --brand-strong: #0f3d22;
-  --brand-ink: #14532d;
-  --brand-soft: #eaf5ee;
+  /* Bright holly red primary, emerald pine secondary, warm gold accents. */
+  --brand: #dc2626;
+  --brand-strong: #b91c1c;
+  --brand-ink: #b91c1c;
+  --brand-soft: #fef2f2;
 
-  --violet: #b91c1c;
-  --violet-soft: #fdf0ee;
+  --violet: #15803d;
+  --violet-soft: #ecfdf5;
 
-  --success: #166534;
-  --success-soft: #ecfdf3;
+  --success: #15803d;
+  --success-soft: #ecfdf5;
   --warning: #b45309;
-  --warning-soft: #fff7e8;
+  --warning-soft: #fffbeb;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
 
-  --shadow-card-value: 0 14px 34px -26px rgba(69, 26, 3, 0.22);
-  --shadow-lift-value: 0 26px 52px -30px rgba(69, 26, 3, 0.26);
+  --christmas-red: #dc2626;
+  --christmas-red-deep: #b91c1c;
+  --christmas-green: #15803d;
+  --christmas-green-deep: #166534;
+  --christmas-gold: #f59e0b;
+  --christmas-gold-bright: #eab308;
+
+  --shadow-card-value: 0 14px 34px -26px rgba(127, 29, 29, 0.2);
+  --shadow-lift-value: 0 26px 52px -30px rgba(127, 29, 29, 0.24);
   --shadow-glow-value: 0 0 0 4px color-mix(in oklab, var(--brand) 12%, transparent);
   color-scheme: light;
 }
 
-/* Dark mode stays usable and keeps the Christmas palette in a pine/night tone. */
+/* Dark mode keeps the same festive red/gold/pine identity on a winter night. */
 [data-theme='christmas'].dark {
-  --canvas: #0b1410;
-  --canvas-2: #0f1a14;
-  --surface: #111d16;
-  --surface-2: #15241b;
-  --surface-3: #1c2f23;
+  --canvas: #140c0d;
+  --canvas-2: #1a1113;
+  --surface: #1f1517;
+  --surface-2: #261a1c;
+  --surface-3: #322124;
 
   --ink: #f5f5f4;
   --ink-soft: #e7e5e4;
-  --muted: #a8a29e;
-  --muted-2: #8f8a84;
+  --muted: #b5aca8;
+  --muted-2: #938983;
 
-  --line: #21382b;
-  --line-strong: #2f4a3a;
+  --line: #3a2629;
+  --line-strong: #523539;
 
-  --brand: #3e8e5e;
-  --brand-strong: #14532d;
-  --brand-ink: #86efac;
-  --brand-soft: #122a1d;
+  --brand: #dc2626;
+  --brand-strong: #b91c1c;
+  --brand-ink: #fca5a5;
+  --brand-soft: #3b1114;
 
-  --violet: #b91c1c;
-  --violet-soft: #331416;
+  --violet: #22c55e;
+  --violet-soft: #0c2b1a;
 
   --success: #4ade80;
-  --success-soft: #0c2b24;
+  --success-soft: #0c2b1a;
   --warning: #fbbf24;
   --warning-soft: #2b2312;
   --danger: #fca5a5;
   --danger-soft: #331416;
+
+  --christmas-red: #ef4444;
+  --christmas-red-deep: #dc2626;
+  --christmas-green: #22c55e;
+  --christmas-green-deep: #15803d;
+  --christmas-gold: #fbbf24;
+  --christmas-gold-bright: #fde047;
 
   --shadow-card-value: 0 18px 42px -28px rgba(0, 0, 0, 0.9);
   --shadow-lift-value: 0 28px 56px -30px rgba(0, 0, 0, 0.95);
@@ -83,50 +98,70 @@
 /* --- Festive greeting pill in the hero (hidden unless the theme is active) --- */
 [data-theme='christmas'] .christmas-greeting {
   display: inline-flex;
+  border-color: color-mix(in oklab, var(--christmas-gold) 48%, var(--line));
+  box-shadow: 0 8px 20px -16px color-mix(in oklab, var(--christmas-gold) 72%, transparent);
 }
 
 /* --- Compact snowflake badge next to the logo (never affects navbar width) --- */
 [data-theme='christmas'] .christmas-logo-flake {
   display: block;
-  color: var(--warning);
+  color: var(--christmas-gold);
   background: var(--surface);
   border-radius: 999px;
   padding: 1px;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warning) 32%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--christmas-gold) 48%, transparent);
 }
 
-/* Recolor the inline logo gradient with festive greens/deep cranberry. */
+/* Recolor the inline logo gradient with bright holly red. */
 [data-theme='christmas'] #ls-mark-gradient stop:nth-child(1) {
-  stop-color: #14532d;
+  stop-color: #dc2626;
 }
 
 [data-theme='christmas'] #ls-mark-gradient stop:nth-child(2) {
-  stop-color: #166534;
+  stop-color: #b91c1c;
 }
 
 [data-theme='christmas'] #ls-mark-gradient stop:nth-child(3) {
-  stop-color: #991b1b;
+  stop-color: #7f1d1d;
 }
 
-/* --- Lightweight festive lines (no blur, no filters) --- */
-[data-theme='christmas'] header.sticky::before {
+/* --- Bright primary CTAs: holly red with a deep cranberry finish --- */
+[data-theme='christmas'] .btn-primary {
+  background-image: linear-gradient(115deg, #dc2626 0%, #b91c1c 62%, #991b1b 100%);
+  box-shadow: 0 12px 24px -14px rgba(220, 38, 38, 0.55);
+}
+
+[data-theme='christmas'] .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 18px 34px -16px rgba(220, 38, 38, 0.62);
+}
+
+/* Festive hero headline gradient: red -> warm gold -> emerald. */
+[data-theme='christmas'] .text-gradient {
+  background-image: linear-gradient(110deg, #dc2626 4%, #b91c1c 38%, #d97706 66%, #15803d 100%);
+}
+
+/* --- Subtle 3px red-gold page-top border strip --- */
+[data-theme='christmas'] body::before {
   content: '';
-  position: absolute;
+  position: fixed;
   top: 0;
-  right: 0.75rem;
-  left: 0.75rem;
+  right: 0;
+  left: 0;
+  z-index: 60;
   height: 3px;
   pointer-events: none;
-  border-radius: 999px;
   background: linear-gradient(
     90deg,
-    var(--brand) 0%,
-    var(--warning) 48%,
-    var(--violet) 100%
+    #b91c1c 0%,
+    #dc2626 22%,
+    #f59e0b 48%,
+    #eab308 60%,
+    #dc2626 80%,
+    #b91c1c 100%
   );
-  opacity: 0.85;
 }
 
+/* --- Festive hero accent line and gold-trimmed search card --- */
 [data-theme='christmas'] .christmas-hero::before {
   content: '';
   position: absolute;
@@ -139,82 +174,198 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--brand) 16%,
-    var(--warning) 50%,
-    var(--violet) 84%,
+    #dc2626 15%,
+    #f59e0b 45%,
+    #eab308 58%,
+    #15803d 86%,
     transparent 100%
   );
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 [data-theme='christmas'] .christmas-hero-card {
-  border-color: color-mix(in oklab, var(--warning) 22%, var(--line));
+  border-color: color-mix(in oklab, var(--christmas-gold) 30%, var(--line));
 }
 
-/* Warm the darker CTA panel into pine green + cranberry. */
+/* Upgrade the existing 1px hero-card hairline into a subtle 3px red-gold strip. */
+[data-theme='christmas'] .christmas-hero-card > div[aria-hidden='true'] {
+  top: 0;
+  right: 1.25rem;
+  left: 1.25rem;
+  height: 3px;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, #b91c1c 0%, #dc2626 36%, #f59e0b 68%, #eab308 100%);
+  opacity: 1;
+}
+
+/* --- Fairy lights along the bottom edge of the navbar pill ---
+   Two tiny pseudo-element strings of colored dots, alternating their opacity.
+   Absolutely positioned: zero layout shift and pointer-events: none. */
+[data-theme='christmas'] header.sticky > div:first-child {
+  position: relative;
+}
+
+[data-theme='christmas'] header.sticky > div:first-child::before,
+[data-theme='christmas'] header.sticky > div:first-child::after {
+  content: '';
+  position: absolute;
+  right: 1.25rem;
+  bottom: 2px;
+  left: 1.25rem;
+  height: 5px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size:
+    64px 5px,
+    64px 5px;
+}
+
+[data-theme='christmas'] header.sticky > div:first-child::before {
+  background-image:
+    radial-gradient(circle, #ef4444 0 1.7px, transparent 2.3px),
+    radial-gradient(circle, #22c55e 0 1.7px, transparent 2.3px);
+  background-position:
+    -24px 50%,
+    -8px 50%;
+  opacity: 0.85;
+  animation: christmas-fairy-a 2.8s ease-in-out infinite alternate;
+}
+
+[data-theme='christmas'] header.sticky > div:first-child::after {
+  background-image:
+    radial-gradient(circle, #f59e0b 0 1.7px, transparent 2.3px),
+    radial-gradient(circle, #fff7ed 0 1.9px, transparent 2.5px);
+  background-position:
+    8px 50%,
+    24px 50%;
+  opacity: 0.45;
+  animation: christmas-fairy-b 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes christmas-fairy-a {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+
+@keyframes christmas-fairy-b {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0.28;
+  }
+}
+
+/* --- Inline SVG Christmas tree in the hero corner (tablet/desktop only) --- */
+.christmas-tree {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  [data-theme='christmas'] .christmas-tree {
+    display: block;
+  }
+}
+
+.christmas-tree-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: christmas-star-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes christmas-star-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* --- Bright pine + cranberry CTA panel --- */
 [data-theme='christmas'] .bg-studio-cta {
   background:
     radial-gradient(
       58% 90% at 12% 16%,
-      color-mix(in oklab, var(--brand) 70%, transparent),
+      color-mix(in oklab, #15803d 78%, transparent),
       transparent 64%
     ),
-    radial-gradient(52% 88% at 92% 86%, color-mix(in oklab, #b91c1c 52%, transparent), transparent 66%),
-    linear-gradient(135deg, #0b2a19 0%, #14532d 56%, #4a1515 100%);
+    radial-gradient(52% 88% at 92% 86%, color-mix(in oklab, #dc2626 72%, transparent), transparent 66%),
+    linear-gradient(135deg, #14532d 0%, #7f1d1d 58%, #450a0a 100%);
 }
 
-@media (min-width: 640px) {
-  [data-theme='christmas'] header.sticky::before {
-    right: 1.25rem;
-    left: 1.25rem;
-  }
+/* --- Full-viewport CSS snow overlay ---
+   22 tiny spans, each animated only with transform: translate3d().
+   No blur, no JS loop, no scroll listeners; pointer-events: none everywhere. */
+.christmas-snowfall {
+  display: none;
 }
 
-/* --- Lightweight CSS-only snowfall overlay ---
-   A single fixed pseudo-element with a few repeating radial-gradient snow
-   dots, moved only with transform: translate3d(). pointer-events: none.
-   No blur, no JS loop, and no layout/paint work on scroll. */
-[data-theme='christmas'] body::after {
-  content: '';
+[data-theme='christmas'] .christmas-snowfall {
   position: fixed;
-  top: -500px;
-  right: 0;
-  bottom: -500px;
-  left: 0;
-  z-index: 20;
+  inset: 0;
+  z-index: 40;
+  display: block;
+  overflow: hidden;
   pointer-events: none;
-  opacity: 0.5;
-  background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
-    radial-gradient(circle, rgba(148, 163, 184, 0.4) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 1.1px, transparent 1.7px);
-  background-repeat: repeat;
-  background-size: 500px 500px;
-  background-position:
-    40px 60px,
-    260px 240px,
-    410px 400px;
-  animation: christmas-snowfall 30s linear infinite;
+  contain: layout paint;
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -8vh;
+  left: var(--snow-left);
+  width: var(--snow-size);
+  height: var(--snow-size);
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0 42%, #dbeafe 62%, rgba(219, 234, 254, 0.1) 100%);
+  opacity: var(--snow-opacity);
+  pointer-events: none;
+  animation: christmas-snow-fall var(--snow-duration) linear var(--snow-delay) infinite;
   will-change: transform;
 }
 
-[data-theme='christmas'].dark body::after {
-  opacity: 0.42;
+[data-theme='christmas'].dark .christmas-snowflake {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0 48%, #bae6fd 68%, rgba(186, 230, 253, 0.12) 100%);
 }
 
-@keyframes christmas-snowfall {
-  from {
-    transform: translate3d(0, 0, 0);
+@keyframes christmas-snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
   }
-  to {
-    transform: translate3d(0, 500px, 0);
+  25% {
+    transform: translate3d(var(--snow-drift), 22vh, 0);
+  }
+  50% {
+    transform: translate3d(0, 48vh, 0);
+  }
+  75% {
+    transform: translate3d(var(--snow-drift-alt), 76vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
   }
 }
 
-/* Strictly disabled for visitors who prefer reduced motion. */
+/* Strictly hide/pause every decorative animation for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  [data-theme='christmas'] body::after {
-    display: none;
+  [data-theme='christmas'] .christmas-snowfall {
+    display: none !important;
+  }
+
+  [data-theme='christmas'] .christmas-snowflake,
+  [data-theme='christmas'] .christmas-tree-star,
+  [data-theme='christmas'] header.sticky > div:first-child::before,
+  [data-theme='christmas'] header.sticky > div:first-child::after {
     animation: none !important;
+  }
+
+  [data-theme='christmas'] .christmas-tree-star {
+    opacity: 1;
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { ChristmasSnowfall } from '@/components/ChristmasDecor'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import About from '@/pages/About'
@@ -46,23 +47,26 @@ function SkipLink(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   return (
-    <div className="flex min-h-screen w-full max-w-full min-w-0 flex-col overflow-x-clip">
-      <SkipLink />
-      <ScrollManager />
-      <Header />
-      <main id="main" className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/results" element={<Results />} />
-          <Route path="/saved" element={<Saved />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/faq" element={<FAQ />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/404" element={<NotFound />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <Footer />
-    </div>
+    <>
+      <ChristmasSnowfall />
+      <div className="flex min-h-screen w-full max-w-full min-w-0 flex-col overflow-x-clip">
+        <SkipLink />
+        <ScrollManager />
+        <Header />
+        <main id="main" className="flex-1">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/results" element={<Results />} />
+            <Route path="/saved" element={<Saved />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/faq" element={<FAQ />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/404" element={<NotFound />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </>
   )
 }

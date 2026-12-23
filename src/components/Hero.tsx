@@ -1,5 +1,6 @@
 import { Check, Gauge, Globe, Link2, ShieldCheck, Snowflake, Sparkles, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { ChristmasTree } from '@/components/ChristmasDecor'
 import { ResearchForm } from '@/components/ResearchForm'
 
 const TRUST_POINTS: Array<{ icon: LucideIcon; label: string }> = [
@@ -243,6 +244,7 @@ export function Hero(): React.JSX.Element {
         className="bg-orb-brand pointer-events-none absolute -top-24 left-1/2 h-72 w-[min(46rem,92vw)] -translate-x-1/2 rounded-full"
         aria-hidden="true"
       />
+      <ChristmasTree className="pointer-events-none absolute top-3 right-2 z-0 w-14 sm:top-4 sm:right-4 sm:w-16 lg:top-5 lg:right-8 lg:w-24" />
 
       <div className="container-page relative pt-9 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
         <div className="mx-auto max-w-3xl text-center">

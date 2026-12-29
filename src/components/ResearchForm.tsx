@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
@@ -397,8 +397,19 @@ export function ResearchForm(): React.JSX.Element {
   const [attempted, setAttempted] = useState(false)
   const [searchParams] = useSearchParams()
   const formRef = useRef<HTMLFormElement>(null)
+  const topicRef = useRef<HTMLTextAreaElement>(null)
   const navigate = useNavigate()
   const { start, status } = useResearch()
+
+  const resizeTopic = useCallback((): void => {
+    const element = topicRef.current
+    if (!element) return
+    const maxPx = window.matchMedia('(min-width: 640px)').matches ? 168 : 132
+    element.style.height = 'auto'
+    const nextHeight = Math.min(element.scrollHeight, maxPx)
+    element.style.height = `${nextHeight}px`
+    element.style.overflowY = element.scrollHeight > maxPx ? 'auto' : 'hidden'
+  }, [])
 
   const topicParam = searchParams.get('topic')
 
@@ -413,6 +424,15 @@ export function ResearchForm(): React.JSX.Element {
     })
   }, [topicParam])
 
+  useEffect(() => {
+    resizeTopic()
+  }, [values.topic, resizeTopic])
+
+  useEffect(() => {
+    window.addEventListener('resize', resizeTopic)
+    return () => window.removeEventListener('resize', resizeTopic)
+  }, [resizeTopic])
+
   function update<K extends keyof FormValues>(key: K, value: FormValues[K]): void {
     setValues((previous) => ({ ...previous, [key]: value }))
     setErrors((previous) => {
@@ -421,6 +441,24 @@ export function ResearchForm(): React.JSX.Element {
       delete next[key]
       return next
     })
+  }
+
+  function handleTopicKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.nativeEvent.isComposing) return
+      event.preventDefault()
+      formRef.current?.requestSubmit()
+      return
+    }
+    if (event.key === 'Escape' && values.topic.length > 0) {
+      event.preventDefault()
+      update('topic', '')
+      window.requestAnimationFrame(resizeTopic)
+    }
+  }
+
+  function handleTopicPaste(): void {
+    window.requestAnimationFrame(resizeTopic)
   }
 
   function focusFirstError(): void {
@@ -553,28 +591,32 @@ export function ResearchForm(): React.JSX.Element {
             Topic
           </label>
           <div className={`builder-search ${errors.topic ? 'builder-search-invalid' : ''}`}>
-            <Search
-              className="pointer-events-none absolute top-1/2 left-4 z-10 h-[19px] w-[19px] -translate-y-1/2 text-brand"
+            <span
+              className="pointer-events-none flex shrink-0 self-start pt-3.5 text-brand"
               aria-hidden="true"
-            />
-            <input
+            >
+              <Search className="h-[19px] w-[19px]" />
+            </span>
+            <textarea
+              ref={topicRef}
               id="topic"
               name="topic"
-              type="text"
+              rows={1}
               inputMode="text"
               autoComplete="off"
               maxLength={TOPIC_MAX}
               placeholder="e.g. Python for data analysis"
               value={values.topic}
               onChange={(event) => update('topic', event.target.value)}
+              onInput={resizeTopic}
+              onPaste={handleTopicPaste}
+              onKeyDown={handleTopicKeyDown}
               aria-invalid={Boolean(errors.topic)}
               aria-describedby={errors.topic ? 'topic-error' : 'topic-help'}
-              className={`input h-[56px] pr-4 pl-12 text-[15.5px] font-medium ${
-                errors.topic ? 'input-invalid' : ''
-              }`}
+              className={`builder-search-input ${errors.topic ? 'input-invalid' : ''}`}
             />
             <span
-              className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 items-center gap-1 rounded-lg border border-line bg-surface-2 px-2 py-1 font-mono text-[9px] tracking-[0.06em] text-muted-2 uppercase sm:inline-flex"
+              className="pointer-events-none mb-3.5 inline-flex shrink-0 items-center gap-1 self-end rounded-lg border border-line bg-surface-2 px-2 py-1 font-mono text-[9px] tracking-[0.06em] text-muted-2 uppercase sm:mb-0 sm:self-center"
               aria-hidden="true"
             >
               Enter ↵

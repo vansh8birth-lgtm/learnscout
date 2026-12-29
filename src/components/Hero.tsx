@@ -1,7 +1,12 @@
-import { Check, Gauge, Globe, Link2, ShieldCheck, Snowflake, Sparkles, UserX } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Gauge, Globe, Link2, RotateCcw, ShieldCheck, Sparkles, UserX } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { ChristmasTree } from '@/components/ChristmasDecor'
+import { FireworksOverlay } from '@/components/FireworksOverlay'
+import { NewYearHeroEmblem } from '@/components/NewYearHeroEmblem'
+import { NewYearQuoteStrip } from '@/components/NewYearQuoteStrip'
 import { ResearchForm } from '@/components/ResearchForm'
+import { TiltCard } from '@/components/TiltCard'
+import { NEW_YEAR_THEME_ENABLED } from '@/services/theme'
 
 const TRUST_POINTS: Array<{ icon: LucideIcon; label: string }> = [
   { icon: ShieldCheck, label: 'Real Links Only' },
@@ -233,8 +238,11 @@ function RoadmapGraphic(): React.JSX.Element {
 }
 
 export function Hero(): React.JSX.Element {
+  const [fireworksRun, setFireworksRun] = useState(0)
+  const seasonal = NEW_YEAR_THEME_ENABLED
+
   return (
-    <section className="christmas-hero relative overflow-hidden border-b border-line/80 bg-canvas">
+    <section className="ny-hero relative overflow-hidden border-b border-line/80 bg-canvas">
       <div className="pointer-events-none absolute inset-0 bg-studio-mesh" aria-hidden="true" />
       <div
         className="pointer-events-none absolute inset-0 bg-dotgrid opacity-40 mask-fade-radial"
@@ -244,47 +252,80 @@ export function Hero(): React.JSX.Element {
         className="bg-orb-brand pointer-events-none absolute -top-24 left-1/2 h-72 w-[min(46rem,92vw)] -translate-x-1/2 rounded-full"
         aria-hidden="true"
       />
-      <ChristmasTree className="pointer-events-none absolute top-3 right-2 z-0 w-14 sm:top-4 sm:right-4 sm:w-16 lg:top-5 lg:right-8 lg:w-24" />
+      {seasonal ? <FireworksOverlay run={fireworksRun} /> : null}
 
-      <div className="container-page relative pt-9 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
+      <div className="container-page relative pt-4 pb-12 sm:pt-6 sm:pb-16 lg:pt-8 lg:pb-20">
+        {seasonal ? (
+          <NewYearHeroEmblem className="mx-auto mb-1 w-full max-w-[300px] px-2 sm:max-w-[340px] lg:max-w-[380px]" />
+        ) : null}
+
         <div className="mx-auto max-w-3xl text-center">
-          <div className="flex flex-col items-center gap-2">
-            <p className="christmas-greeting hidden items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-3 py-1 font-mono text-[9.5px] font-semibold tracking-[0.14em] text-warning uppercase shadow-[0_8px_20px_-18px_color-mix(in_oklab,var(--warning)_70%,transparent)]">
-              <Snowflake className="h-3 w-3" aria-hidden="true" />
-              Holiday Edition
-            </p>
-            <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Verified resources + structured learning roadmaps
-            </p>
-          </div>
+          {seasonal ? (
+            <>
+              <div className="flex flex-col items-center gap-2">
+                <p className="ny-edition-pill animate-fade-up inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 font-mono text-[9.5px] font-semibold tracking-[0.14em] text-brand-ink uppercase">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  New Year Edition · 2027
+                </p>
+                <p
+                  className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-line/90 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]"
+                  style={{ animationDelay: '60ms' }}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Verified resources + structured learning roadmaps
+                </p>
+              </div>
 
-          <h1
-            className="animate-fade-up mt-5 font-display text-[clamp(2.35rem,6.2vw,4.45rem)] leading-[1.02] font-extrabold tracking-[-0.05em] text-ink"
-            style={{ animationDelay: '60ms' }}
-          >
-            Learn anything.
-            <span className="mt-1 block text-gradient">Find the right path.</span>
-          </h1>
+              <h1
+                className="animate-fade-up mt-5 font-display text-[clamp(2.2rem,6.2vw,4.35rem)] leading-[1.02] font-extrabold tracking-[-0.05em] text-ink"
+                style={{ animationDelay: '90ms' }}
+              >
+                Happy New Year <span className="text-gradient">2027</span>
+              </h1>
+
+              <p
+                className="ny-hero-tagline animate-fade-up mt-2 font-display text-[clamp(1.05rem,2.4vw,1.35rem)] leading-tight font-bold tracking-[-0.02em] text-ink-soft"
+                style={{ animationDelay: '120ms' }}
+              >
+                Learn anything. Find the right path.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand/20 bg-surface/90 px-3.5 py-1.5 font-mono text-[10px] font-medium tracking-[0.13em] text-brand-ink uppercase shadow-[0_10px_26px_-22px_color-mix(in_oklab,var(--brand)_75%,transparent)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Verified resources + structured learning roadmaps
+              </p>
+              <h1
+                className="animate-fade-up mt-5 font-display text-[clamp(2.35rem,6.2vw,4.45rem)] leading-[1.02] font-extrabold tracking-[-0.05em] text-ink"
+                style={{ animationDelay: '60ms' }}
+              >
+                Learn anything.
+                <span className="mt-1 block text-gradient">Find the right path.</span>
+              </h1>
+            </>
+          )}
 
           <p
-            className="animate-fade-up mx-auto mt-4 max-w-2xl text-[14px] leading-relaxed text-muted sm:text-[15.5px]"
-            style={{ animationDelay: '120ms' }}
+            className="animate-fade-up mx-auto mt-3 max-w-2xl text-[14px] leading-relaxed text-muted sm:text-[15.5px]"
+            style={{ animationDelay: '150ms' }}
           >
             Describe your goal and LearnScout finds real courses, docs and videos, scores them on six
             published criteria, and arranges the best matches into a staged learning roadmap.
           </p>
 
+          {seasonal ? <NewYearQuoteStrip /> : null}
+
           <div
             className="animate-fade-up mt-5 flex flex-wrap justify-center gap-2"
-            style={{ animationDelay: '180ms' }}
+            style={{ animationDelay: '210ms' }}
           >
             {TRUST_POINTS.map((point) => {
               const Icon = point.icon
               return (
                 <span
                   key={point.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line/90 bg-surface/90 px-3 py-1.5 text-[11.5px] font-semibold text-ink-soft shadow-[0_6px_16px_-14px_rgba(30,27,75,0.45)]"
+                  className="ny-trust-pill inline-flex items-center gap-1.5 rounded-full border border-line/90 bg-surface/90 px-3 py-1.5 text-[11.5px] font-semibold text-ink-soft shadow-[0_6px_16px_-14px_rgba(0,0,0,0.6)]"
                 >
                   <Icon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                   {point.label}
@@ -292,6 +333,19 @@ export function Hero(): React.JSX.Element {
               )
             })}
           </div>
+
+          {seasonal ? (
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setFireworksRun((current) => current + 1)}
+                className="ny-replay-btn inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface-2/80 px-3.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-brand-ink uppercase transition-[color,background-color,border-color,transform] duration-200 hover:border-brand/45 hover:bg-brand-soft active:scale-[0.97]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Replay 2027
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div className="mt-9 grid min-w-0 grid-cols-1 items-start gap-5 sm:mt-11 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-6">
@@ -299,7 +353,13 @@ export function Hero(): React.JSX.Element {
             className="animate-fade-up order-2 min-w-0 lg:sticky lg:top-24 lg:order-1"
             style={{ animationDelay: '300ms' }}
           >
-            <RoadmapGraphic />
+            {seasonal ? (
+              <TiltCard className="min-w-0">
+                <RoadmapGraphic />
+              </TiltCard>
+            ) : (
+              <RoadmapGraphic />
+            )}
           </div>
 
           <div
@@ -307,7 +367,7 @@ export function Hero(): React.JSX.Element {
             className="animate-fade-up order-1 min-w-0 scroll-mt-28 lg:order-2"
             style={{ animationDelay: '220ms' }}
           >
-            <div className="christmas-hero-card relative rounded-[24px] border border-line/90 bg-surface/95 p-4 shadow-lift sm:p-5 lg:p-7">
+            <div className="ny-hero-card relative rounded-[24px] border border-line/90 bg-surface/95 p-4 shadow-lift sm:p-5 lg:p-7">
               <div
                 className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-brand/70 to-transparent"
                 aria-hidden="true"

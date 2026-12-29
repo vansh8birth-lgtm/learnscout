@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { ChristmasSnowfall } from '@/components/ChristmasDecor'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import About from '@/pages/About'
@@ -48,7 +47,6 @@ function SkipLink(): React.JSX.Element {
 export default function App(): React.JSX.Element {
   return (
     <>
-      <ChristmasSnowfall />
       <div className="flex min-h-screen w-full max-w-full min-w-0 flex-col overflow-x-clip">
         <SkipLink />
         <ScrollManager />

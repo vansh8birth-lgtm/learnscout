@@ -1,0 +1,490 @@
+/* ---------------------------------------------------------------------------
+   LearnScout — 2027 New Year (Obsidian & Gold) Theme
+   Every rule is scoped under [data-theme="new-year-2027"] on <html>.
+   Pure CSS + inline SVG + one lightweight 2D canvas: no external assets,
+   no backdrop-blur and no filter: blur().
+
+   TO REVERT:
+   Set NEW_YEAR_THEME_ENABLED = false in src/services/theme.ts.
+   (Or remove data-theme="new-year-2027" from <html> in index.html.)
+--------------------------------------------------------------------------- */
+
+[data-theme="new-year-2027"] {
+  --ny-canvas: #070709;
+  --ny-card: #111216;
+  --ny-panel: #181a20;
+  --ny-border: rgba(245, 208, 97, 0.18);
+  --ny-border-strong: rgba(245, 208, 97, 0.34);
+  --ny-gold: #f5d061;
+  --ny-gold-deep: #d4af37;
+  --ny-amber: #92400e;
+  --ny-text: #f4f4f5;
+  --ny-text-soft: #d4d4d8;
+  --ny-muted: #a1a1aa;
+  --ny-highlight: #e5c158;
+  --ny-aura: rgba(212, 175, 55, 0.08);
+
+  /* Map the shared design tokens onto the Obsidian & Gold palette. */
+  --canvas: #070709;
+  --canvas-2: #0b0c10;
+  --surface: #111216;
+  --surface-2: #181a20;
+  --surface-3: #1f2128;
+  --ink: #f4f4f5;
+  --ink-soft: #e4e4e7;
+  --muted: #a1a1aa;
+  --muted-2: #8f8f99;
+  --line: rgba(245, 208, 97, 0.18);
+  --line-strong: rgba(245, 208, 97, 0.34);
+  --brand: #f5d061;
+  --brand-strong: #d4af37;
+  --brand-ink: #e5c158;
+  --brand-soft: rgba(245, 208, 97, 0.1);
+  --violet: #d4af37;
+  --violet-soft: rgba(212, 175, 55, 0.12);
+  --success: #e5c158;
+  --success-soft: rgba(229, 193, 88, 0.12);
+  --warning: #f5d061;
+  --warning-soft: rgba(245, 208, 97, 0.12);
+  --danger: #fca5a5;
+  --danger-soft: rgba(146, 64, 14, 0.24);
+  --shadow-card-value: 0 18px 42px -28px rgba(0, 0, 0, 0.86);
+  --shadow-lift-value: 0 28px 56px -30px rgba(0, 0, 0, 0.92);
+  --shadow-glow-value: 0 0 0 4px rgba(245, 208, 97, 0.14);
+  color-scheme: dark;
+}
+
+/* The obsidian palette stays the same when the light/dark toggle is used. */
+[data-theme="new-year-2027"].dark {
+  --canvas: #070709;
+  --canvas-2: #0b0c10;
+  --surface: #111216;
+  --surface-2: #181a20;
+  --surface-3: #1f2128;
+  --ink: #f4f4f5;
+  --ink-soft: #e4e4e7;
+  --muted: #a1a1aa;
+  --muted-2: #8f8f99;
+  --line: rgba(245, 208, 97, 0.18);
+  --line-strong: rgba(245, 208, 97, 0.34);
+  --brand: #f5d061;
+  --brand-strong: #d4af37;
+  --brand-ink: #e5c158;
+  --brand-soft: rgba(245, 208, 97, 0.1);
+  --violet: #d4af37;
+  --violet-soft: rgba(212, 175, 55, 0.12);
+  --success: #e5c158;
+  --success-soft: rgba(229, 193, 88, 0.12);
+  --warning: #f5d061;
+  --warning-soft: rgba(245, 208, 97, 0.12);
+  --danger: #fca5a5;
+  --danger-soft: rgba(146, 64, 14, 0.24);
+  color-scheme: dark;
+}
+
+/* --- Canvas: obsidian with a soft radial gold aura --- */
+[data-theme="new-year-2027"] body {
+  background-color: #070709;
+  background-image:
+    radial-gradient(80rem 44rem at 50% -16rem, rgba(212, 175, 55, 0.08), transparent 72%),
+    radial-gradient(38rem 26rem at 92% 8%, rgba(212, 175, 55, 0.05), transparent 72%);
+  background-repeat: no-repeat;
+  color: #f4f4f5;
+}
+
+[data-theme="new-year-2027"] ::selection {
+  background: rgba(245, 208, 97, 0.24);
+  color: #f4f4f5;
+}
+
+[data-theme="new-year-2027"] :focus-visible {
+  outline-color: #f5d061;
+}
+
+[data-theme="new-year-2027"] .bg-studio-mesh {
+  background:
+    radial-gradient(52% 46% at 50% 0%, rgba(212, 175, 55, 0.08), transparent 72%),
+    radial-gradient(40% 36% at 88% 14%, rgba(245, 208, 97, 0.04), transparent 72%),
+    linear-gradient(180deg, #0a0a0e 0%, #070709 100%);
+}
+
+[data-theme="new-year-2027"] .bg-studio-cta {
+  background:
+    radial-gradient(58% 90% at 12% 16%, rgba(212, 175, 55, 0.34), transparent 64%),
+    radial-gradient(52% 88% at 92% 86%, rgba(146, 64, 14, 0.52), transparent 66%),
+    linear-gradient(135deg, #09090c 0%, #181a20 54%, #1c1308 100%);
+}
+
+[data-theme="new-year-2027"] .bg-dotgrid {
+  background-image: radial-gradient(rgba(245, 208, 97, 0.16) 1px, transparent 1px);
+}
+
+[data-theme="new-year-2027"] .bg-orb-brand {
+  background-image: radial-gradient(
+    circle at center,
+    rgba(212, 175, 55, 0.14) 0%,
+    transparent 70%
+  );
+}
+
+[data-theme="new-year-2027"] .bg-orb-violet {
+  background-image: radial-gradient(circle at center, rgba(146, 64, 14, 0.16) 0%, transparent 70%);
+}
+
+[data-theme="new-year-2027"] .bg-orb-white {
+  background-image: radial-gradient(
+    circle at center,
+    rgba(245, 208, 97, 0.14) 0%,
+    transparent 70%
+  );
+}
+
+/* --- Header / navigation --- */
+[data-theme="new-year-2027"] header.sticky > div:first-child {
+  border-color: rgba(245, 208, 97, 0.18);
+  background-color: rgba(17, 18, 22, 0.94);
+  box-shadow:
+    0 16px 38px -28px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(245, 208, 97, 0.06);
+}
+
+[data-theme="new-year-2027"] #mobile-navigation {
+  border: 1px solid rgba(245, 208, 97, 0.18);
+  background-color: #181a20;
+}
+
+[data-theme="new-year-2027"] #ls-mark-gradient stop:nth-child(1) {
+  stop-color: #f5d061;
+}
+
+[data-theme="new-year-2027"] #ls-mark-gradient stop:nth-child(2) {
+  stop-color: #d4af37;
+}
+
+[data-theme="new-year-2027"] #ls-mark-gradient stop:nth-child(3) {
+  stop-color: #92400e;
+}
+
+/* --- Surfaces, cards and elevated panels --- */
+[data-theme="new-year-2027"] .card,
+[data-theme="new-year-2027"] .card-flat,
+[data-theme="new-year-2027"] .accordion-card,
+[data-theme="new-year-2027"] .choice,
+[data-theme="new-year-2027"] .seg,
+[data-theme="new-year-2027"] .chip,
+[data-theme="new-year-2027"] .ny-hero-card {
+  border: 1px solid rgba(245, 208, 97, 0.18);
+  background-color: #111216;
+}
+
+[data-theme="new-year-2027"] .ny-hero-card {
+  box-shadow:
+    0 26px 52px -30px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(245, 208, 97, 0.04);
+}
+
+[data-theme="new-year-2027"] .ny-hero-card > div[aria-hidden="true"] {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgba(245, 208, 97, 0.65),
+    rgba(212, 175, 55, 0.65),
+    transparent
+  );
+}
+
+[data-theme="new-year-2027"] .ny-quote-strip {
+  border: 1px solid rgba(245, 208, 97, 0.18);
+  background-color: #181a20;
+  box-shadow: 0 14px 30px -24px rgba(0, 0, 0, 0.85);
+}
+
+[data-theme="new-year-2027"] .ny-quote-text {
+  color: #e5c158;
+}
+
+[data-theme="new-year-2027"] .ny-quote-animate {
+  animation: ny-quote-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-theme="new-year-2027"] .ny-quote-btn {
+  border-color: rgba(245, 208, 97, 0.18);
+  background-color: #181a20;
+  color: #a1a1aa;
+}
+
+[data-theme="new-year-2027"] .ny-quote-btn:hover {
+  border-color: rgba(245, 208, 97, 0.42);
+  background-color: rgba(245, 208, 97, 0.1);
+  color: #e5c158;
+}
+
+[data-theme="new-year-2027"] .ny-trust-pill,
+[data-theme="new-year-2027"] .ny-edition-pill {
+  border-color: rgba(245, 208, 97, 0.18);
+  background-color: rgba(17, 18, 22, 0.86);
+  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.85);
+}
+
+[data-theme="new-year-2027"] .ny-edition-pill {
+  background-color: rgba(245, 208, 97, 0.08);
+}
+
+[data-theme="new-year-2027"] .ny-replay-btn {
+  border-color: rgba(245, 208, 97, 0.24);
+  background-color: #181a20;
+  color: #e5c158;
+}
+
+[data-theme="new-year-2027"] .ny-replay-btn:hover {
+  border-color: rgba(245, 208, 97, 0.48);
+  background-color: rgba(245, 208, 97, 0.12);
+}
+
+/* --- Search box and form controls --- */
+[data-theme="new-year-2027"] .builder-search {
+  border: 1px solid rgba(245, 208, 97, 0.18);
+  background: #111216;
+  box-shadow: 0 14px 30px -24px rgba(212, 175, 55, 0.34);
+}
+
+[data-theme="new-year-2027"] .builder-search:hover {
+  border-color: rgba(245, 208, 97, 0.3);
+  box-shadow: 0 16px 32px -22px rgba(212, 175, 55, 0.42);
+}
+
+[data-theme="new-year-2027"] .builder-search:focus-within {
+  border-color: rgba(245, 208, 97, 0.52);
+  background: #111216;
+  box-shadow:
+    0 0 0 4px rgba(245, 208, 97, 0.1),
+    0 20px 38px -24px rgba(212, 175, 55, 0.36);
+}
+
+[data-theme="new-year-2027"] .builder-search-invalid,
+[data-theme="new-year-2027"] .builder-search-invalid:focus-within {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: #111216;
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.1);
+}
+
+[data-theme="new-year-2027"] .input {
+  border-color: rgba(245, 208, 97, 0.18);
+  background-color: #111216;
+  color: #f4f4f5;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="new-year-2027"] .input::placeholder,
+[data-theme="new-year-2027"] .builder-search-input::placeholder {
+  color: rgba(161, 161, 170, 0.78);
+}
+
+[data-theme="new-year-2027"] .input:hover {
+  border-color: rgba(245, 208, 97, 0.34);
+}
+
+[data-theme="new-year-2027"] .input:focus {
+  border-color: #f5d061;
+  box-shadow: 0 0 0 4px rgba(245, 208, 97, 0.12);
+}
+
+[data-theme="new-year-2027"] .input-invalid {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+[data-theme="new-year-2027"] .choice:hover,
+[data-theme="new-year-2027"] .seg:hover,
+[data-theme="new-year-2027"] .chip:hover {
+  border-color: rgba(245, 208, 97, 0.36);
+  background-color: #181a20;
+}
+
+[data-theme="new-year-2027"] .choice:has(input:checked),
+[data-theme="new-year-2027"] .chip-active {
+  border-color: rgba(245, 208, 97, 0.55);
+  background-color: rgba(245, 208, 97, 0.1);
+  box-shadow: 0 0 0 1px rgba(245, 208, 97, 0.18);
+}
+
+[data-theme="new-year-2027"] .seg:has(input:checked) {
+  border-color: transparent;
+  background-image: linear-gradient(115deg, #f5d061 0%, #d4af37 100%);
+  color: #141004;
+  box-shadow: 0 10px 20px -14px rgba(212, 175, 55, 0.58);
+}
+
+/* --- Buttons, links and display highlights --- */
+[data-theme="new-year-2027"] .btn-primary {
+  border-color: rgba(255, 240, 179, 0.42);
+  background-image: linear-gradient(115deg, #f5d061 0%, #d4af37 58%, #b8860b 115%);
+  color: #141004;
+  box-shadow: 0 12px 24px -14px rgba(212, 175, 55, 0.58);
+}
+
+[data-theme="new-year-2027"] .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 18px 34px -16px rgba(212, 175, 55, 0.66);
+}
+
+[data-theme="new-year-2027"] .btn-secondary {
+  border-color: rgba(245, 208, 97, 0.24);
+  background-color: #181a20;
+  color: #f4f4f5;
+}
+
+[data-theme="new-year-2027"] .btn-secondary:hover {
+  border-color: rgba(245, 208, 97, 0.46);
+  background-color: rgba(245, 208, 97, 0.1);
+}
+
+[data-theme="new-year-2027"] .eyebrow,
+[data-theme="new-year-2027"] .link-underline {
+  color: #e5c158;
+}
+
+[data-theme="new-year-2027"] .link-underline {
+  text-decoration-color: rgba(245, 208, 97, 0.36);
+}
+
+[data-theme="new-year-2027"] .link-underline:hover {
+  text-decoration-color: #f5d061;
+}
+
+[data-theme="new-year-2027"] .text-gradient {
+  background-image: linear-gradient(110deg, #f5d061 6%, #e5c158 48%, #d4af37 96%);
+}
+
+[data-theme="new-year-2027"] .brand-rule {
+  background: linear-gradient(90deg, #f5d061, #d4af37);
+}
+
+/* Gold surfaces carry dark ink so AA contrast stays intact. */
+[data-theme="new-year-2027"] .bg-brand,
+[data-theme="new-year-2027"] .bg-brand.text-white,
+[data-theme="new-year-2027"] .from-brand.text-white,
+[data-theme="new-year-2027"] .focus\:bg-brand:focus {
+  color: #141004;
+}
+
+[data-theme="new-year-2027"] .bg-studio-cta .bg-white {
+  background-color: #f5d061;
+  color: #141004;
+}
+
+[data-theme="new-year-2027"] .bg-studio-cta .bg-white:hover {
+  background-color: #ffe89a;
+}
+
+/* --- Hanging 2027 emblem --- */
+[data-theme="new-year-2027"] .ny-hero-emblem {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+[data-theme="new-year-2027"] .ny-hang {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: ny-hang-sway 5.6s ease-in-out infinite alternate;
+}
+
+[data-theme="new-year-2027"] .ny-hang-1,
+[data-theme="new-year-2027"] .ny-hang-4 {
+  animation-duration: 4.8s;
+  animation-delay: -0.8s;
+}
+
+[data-theme="new-year-2027"] .ny-hang-2,
+[data-theme="new-year-2027"] .ny-hang-5 {
+  animation-duration: 6.4s;
+  animation-delay: -2.1s;
+}
+
+[data-theme="new-year-2027"] .ny-hang-3 {
+  animation-duration: 7.2s;
+  animation-delay: -1.2s;
+}
+
+/* --- Fireworks canvas overlay --- */
+[data-theme="new-year-2027"] .ny-fireworks-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  max-height: 100vh;
+  pointer-events: none;
+}
+
+/* --- Desktop pointer-only tilt --- */
+[data-theme="new-year-2027"] .ny-tilt {
+  transform-style: preserve-3d;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="new-year-2027"] .ny-tilt {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  [data-theme="new-year-2027"] .ny-tilt {
+    transform: none !important;
+  }
+}
+
+@keyframes ny-hang-sway {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes ny-quote-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --- Reduced motion: static gold accents only --- */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="new-year-2027"] .ny-fireworks-canvas {
+    display: none !important;
+  }
+
+  [data-theme="new-year-2027"] .ny-hang,
+  [data-theme="new-year-2027"] .ny-quote-animate {
+    animation: none !important;
+  }
+
+  [data-theme="new-year-2027"] .ny-hang {
+    transform: none !important;
+  }
+
+  [data-theme="new-year-2027"] .ny-quote-text {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  [data-theme="new-year-2027"] .ny-tilt {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+
+  [data-theme="new-year-2027"] .ny-replay-btn:hover,
+  [data-theme="new-year-2027"] .ny-replay-btn:active,
+  [data-theme="new-year-2027"] .ny-quote-btn:hover {
+    transform: none !important;
+  }
+}

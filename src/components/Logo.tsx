@@ -1,5 +1,3 @@
-import { Snowflake } from 'lucide-react'
-
 interface LogoProps {
   size?: number
   showWordmark?: boolean
@@ -49,11 +47,6 @@ export function Logo({
             fillOpacity="0.16"
           />
         </svg>
-        <Snowflake
-          aria-hidden="true"
-          strokeWidth={2.6}
-          className="christmas-logo-flake pointer-events-none absolute -top-1.5 -right-1.5 hidden h-4 w-4"
-        />
       </span>
       {showWordmark ? (
         <span
